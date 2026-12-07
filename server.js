@@ -500,6 +500,6 @@ const server = http.createServer(async (req, res) => {
   res.end('Not Found');
 });
 
-server.listen(PORT, () => {
+server.listen(PORT, '0.0.0.0', () => {
   console.log(`GPL-5 Server running at http://localhost:${PORT}`);
 });
