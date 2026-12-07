@@ -45,6 +45,7 @@ const VALID_ROLES = [
 ];
 
 const VALID_JERSEY_SIZES = ['S', 'M', 'L', 'XL', 'XXL', 'XXXL'];
+const VALID_FOOD_PREFERENCES = ['Veg', 'Non-Veg'];
 
 // Active admin sessions: token -> { username, expiresAt }
 const sessions = new Map();
@@ -124,11 +125,13 @@ function filterPlayers(players, query) {
   const search = (query.search || '').trim().toLowerCase();
   const role = (query.role || '').trim();
   const jerseySize = (query.jerseySize || '').trim();
+  const foodPreference = (query.foodPreference || '').trim();
   const branch = (query.branch || '').trim().toLowerCase();
 
   return players.filter((p) => {
     if (role && p.role !== role) return false;
     if (jerseySize && p.jerseySize !== jerseySize) return false;
+    if (foodPreference && p.foodPreference !== foodPreference) return false;
     if (branch && !p.branchName.toLowerCase().includes(branch)) return false;
     if (search) {
       const haystack = [
@@ -137,7 +140,8 @@ function filterPlayers(players, query) {
         p.mobileNumber,
         p.email,
         p.role,
-        p.jerseySize
+        p.jerseySize,
+        p.foodPreference
       ]
         .join(' ')
         .toLowerCase();
@@ -215,9 +219,10 @@ app.post('/api/players', (req, res) => {
   const role = (body.role || '').trim();
   const jerseySize = (body.jerseySize || '').trim();
   const email = (body.email || '').trim();
+  const foodPreference = (body.foodPreference || '').trim();
   const photoData = body.photo;
 
-  if (!playerName || !branchName || !dob || !mobileNumber || !role || !jerseySize || !email || !photoData) {
+  if (!playerName || !branchName || !dob || !mobileNumber || !role || !jerseySize || !email || !foodPreference || !photoData) {
     return res.status(400).json({ error: 'All fields including Photo are required.' });
   }
   if (!VALID_ROLES.includes(role)) {
@@ -225,6 +230,9 @@ app.post('/api/players', (req, res) => {
   }
   if (!VALID_JERSEY_SIZES.includes(jerseySize)) {
     return res.status(400).json({ error: 'Invalid jersey size selected.' });
+  }
+  if (!VALID_FOOD_PREFERENCES.includes(foodPreference)) {
+    return res.status(400).json({ error: 'Invalid food preference selected.' });
   }
 
   const normalizedMobile = mobileNumber.replace(/\D/g, '');
@@ -270,6 +278,7 @@ app.post('/api/players', (req, res) => {
     mobileNumber: normalizedMobile,
     role,
     jerseySize,
+    foodPreference,
     photoUrl,
     email,
     registeredAt: new Date().toISOString()
@@ -284,7 +293,8 @@ app.post('/api/players', (req, res) => {
       playerName: newPlayer.playerName,
       branchName: newPlayer.branchName,
       role: newPlayer.role,
-      jerseySize: newPlayer.jerseySize
+      jerseySize: newPlayer.jerseySize,
+      foodPreference: newPlayer.foodPreference
     }
   });
 });
@@ -301,11 +311,13 @@ app.get('/api/stats', requireAdminApi, (req, res) => {
   const players = readPlayers();
   const byRole = Object.fromEntries(VALID_ROLES.map((r) => [r, 0]));
   const byJerseySize = Object.fromEntries(VALID_JERSEY_SIZES.map((s) => [s, 0]));
+  const byFoodPreference = Object.fromEntries(VALID_FOOD_PREFERENCES.map((f) => [f, 0]));
   const branches = new Set();
 
   for (const p of players) {
     if (byRole[p.role] !== undefined) byRole[p.role]++;
     if (byJerseySize[p.jerseySize] !== undefined) byJerseySize[p.jerseySize]++;
+    if (byFoodPreference[p.foodPreference] !== undefined) byFoodPreference[p.foodPreference]++;
     if (p.branchName) branches.add(p.branchName.trim());
   }
 
@@ -313,7 +325,8 @@ app.get('/api/stats', requireAdminApi, (req, res) => {
     totalPlayers: players.length,
     totalBranches: branches.size,
     byRole,
-    byJerseySize
+    byJerseySize,
+    byFoodPreference
   });
 });
 
@@ -348,6 +361,7 @@ app.get('/api/report/csv', requireAdminApi, (req, res) => {
     'Mobile Number',
     'Role',
     'Jersey Size',
+    'Food Preference',
     'Email address',
     'Photo URL',
     'Registered At'
@@ -361,6 +375,7 @@ app.get('/api/report/csv', requireAdminApi, (req, res) => {
       p.mobileNumber,
       p.role,
       p.jerseySize,
+      p.foodPreference || '',
       p.email,
       p.photoUrl,
       p.registeredAt

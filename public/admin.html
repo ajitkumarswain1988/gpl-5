@@ -76,6 +76,11 @@
             <option value="XXL">XXL</option>
             <option value="XXXL">XXXL</option>
           </select>
+          <select id="foodFilter">
+            <option value="">All Food Preferences</option>
+            <option value="Veg">Veg</option>
+            <option value="Non-Veg">Non-Veg</option>
+          </select>
         </div>
 
         <div class="toolbar-actions">
@@ -95,13 +100,14 @@
               <th>Mobile Number</th>
               <th>Role</th>
               <th>Jersey Size</th>
+              <th>Food Preference</th>
               <th>Email address</th>
               <th class="no-print">Action</th>
             </tr>
           </thead>
           <tbody id="playersTableBody">
             <tr>
-              <td colspan="9" class="empty-state">Loading players...</td>
+              <td colspan="10" class="empty-state">Loading players...</td>
             </tr>
           </tbody>
         </table>
@@ -122,6 +128,7 @@
     const searchInput = document.getElementById('searchInput');
     const roleFilter = document.getElementById('roleFilter');
     const jerseyFilter = document.getElementById('jerseyFilter');
+    const foodFilter = document.getElementById('foodFilter');
     const playersTableBody = document.getElementById('playersTableBody');
     const exportCsvBtn = document.getElementById('exportCsvBtn');
     const printBtn = document.getElementById('printBtn');
@@ -144,6 +151,7 @@
       if (searchInput.value.trim()) params.set('search', searchInput.value.trim());
       if (roleFilter.value) params.set('role', roleFilter.value);
       if (jerseyFilter.value) params.set('jerseySize', jerseyFilter.value);
+      if (foodFilter.value) params.set('foodPreference', foodFilter.value);
       return params.toString();
     }
 
@@ -166,7 +174,10 @@
         const jerseyText = Object.entries(stats.byJerseySize)
           .map(([k, v]) => `${k}: <strong>${v}</strong>`)
           .join(' &middot; ');
-        document.getElementById('kpiJerseys').innerHTML = jerseyText;
+        const foodText = stats.byFoodPreference
+          ? '<br>' + Object.entries(stats.byFoodPreference).map(([k, v]) => `${k}: <strong>${v}</strong>`).join(' &middot; ')
+          : '';
+        document.getElementById('kpiJerseys').innerHTML = jerseyText + foodText;
       } catch {
         // Ignore stats error
       }
@@ -188,7 +199,7 @@
         if (players.length === 0) {
           playersTableBody.innerHTML = `
             <tr>
-              <td colspan="9" class="empty-state">No registered players match the current filter.</td>
+              <td colspan="10" class="empty-state">No registered players match the current filter.</td>
             </tr>`;
           return;
         }
@@ -211,6 +222,7 @@
             <td>${escapeHtml(p.mobileNumber)}</td>
             <td><span class="badge badge-role">${escapeHtml(p.role)}</span></td>
             <td><span class="badge badge-jersey">${escapeHtml(p.jerseySize)}</span></td>
+            <td>${escapeHtml(p.foodPreference || '-')}</td>
             <td>${escapeHtml(p.email)}</td>
             <td class="no-print">
               <button class="btn btn-danger" onclick="deletePlayer('${escapeHtml(p.id)}', '${escapeHtml(p.playerName)}')">Delete</button>
@@ -221,7 +233,7 @@
       } catch {
         playersTableBody.innerHTML = `
           <tr>
-            <td colspan="9" class="empty-state">Failed to load players.</td>
+            <td colspan="10" class="empty-state">Failed to load players.</td>
           </tr>`;
       }
     }
@@ -255,6 +267,7 @@
     searchInput.addEventListener('input', loadPlayers);
     roleFilter.addEventListener('change', loadPlayers);
     jerseyFilter.addEventListener('change', loadPlayers);
+    foodFilter.addEventListener('change', loadPlayers);
 
     loadStats();
     loadPlayers();

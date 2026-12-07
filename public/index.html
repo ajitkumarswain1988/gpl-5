@@ -50,7 +50,7 @@
 
           <div class="form-group">
             <label for="branchName">Branch Name <span class="req">*</span></label>
-            <input type="text" id="branchName" name="branchName" placeholder="e.g. Mumbai / CSE / Main Branch" required />
+            <input type="text" id="branchName" name="branchName" placeholder="e.g. Jajpur" required />
           </div>
 
           <div class="form-group">
@@ -88,9 +88,18 @@
             </select>
           </div>
 
-          <div class="form-group full-width">
+          <div class="form-group">
             <label for="email">Email address <span class="req">*</span></label>
             <input type="email" id="email" name="email" placeholder="player@example.com" required />
+          </div>
+
+          <div class="form-group">
+            <label for="foodPreference">Food Preference <span class="req">*</span></label>
+            <select id="foodPreference" name="foodPreference" required>
+              <option value="">-- Select Food Preference --</option>
+              <option value="Veg">Veg</option>
+              <option value="Non-Veg">Non-Veg</option>
+            </select>
           </div>
 
           <div class="form-group full-width">
@@ -174,10 +183,11 @@
         role: document.getElementById('role').value,
         jerseySize: document.getElementById('jerseySize').value,
         email: document.getElementById('email').value.trim(),
+        foodPreference: document.getElementById('foodPreference').value,
         photo: photoDataUrl
       };
 
-      if (!payload.playerName || !payload.branchName || !payload.dob || !payload.mobileNumber || !payload.role || !payload.jerseySize || !payload.email || !payload.photo) {
+      if (!payload.playerName || !payload.branchName || !payload.dob || !payload.mobileNumber || !payload.role || !payload.jerseySize || !payload.email || !payload.foodPreference || !payload.photo) {
         showAlert('error', 'Please complete all required fields and upload a player photo.');
         return;
       }
