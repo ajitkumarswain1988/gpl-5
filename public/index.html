@@ -115,8 +115,8 @@
         </div>
 
         <div class="form-actions">
-          <button type="reset" class="btn btn-secondary" id="resetBtn">Clear Form</button>
-          <button type="submit" class="btn btn-primary" id="submitBtn">Submit Registration</button>
+          <button type="reset" class="btn btn-secondary" id="resetBtn">Reset</button>
+          <button type="submit" class="btn btn-primary" id="submitBtn">Submit</button>
         </div>
       </form>
     </div>
@@ -217,7 +217,7 @@
         showAlert('error', 'Network error while submitting registration.');
       } finally {
         submitBtn.disabled = false;
-        submitBtn.textContent = 'Submit Registration';
+        submitBtn.textContent = 'Submit';
       }
     });
   </script>
