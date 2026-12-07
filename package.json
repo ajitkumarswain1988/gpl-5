@@ -4,6 +4,7 @@
   "description": "GPL-5 (5th GU Premier League 2027) Cricket Player Registration Form, Admin Dashboard & Report",
   "main": "server.js",
   "scripts": {
+    "build": "node -c server.js",
     "start": "node server.js"
   },
   "engines": {
