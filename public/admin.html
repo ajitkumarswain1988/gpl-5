@@ -102,12 +102,13 @@
               <th>Jersey Size</th>
               <th>Food Preference</th>
               <th>Email address</th>
+              <th>Submitted Date &amp; Time</th>
               <th class="no-print">Action</th>
             </tr>
           </thead>
           <tbody id="playersTableBody">
             <tr>
-              <td colspan="10" class="empty-state">Loading players...</td>
+              <td colspan="11" class="empty-state">Loading players...</td>
             </tr>
           </tbody>
         </table>
@@ -144,6 +145,22 @@
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;');
+    }
+
+    function formatSubmittedAt(iso) {
+      if (!iso) return '-';
+      const d = new Date(iso);
+      if (Number.isNaN(d.getTime())) return escapeHtml(iso);
+      return escapeHtml(
+        d.toLocaleString('en-IN', {
+          day: '2-digit',
+          month: 'short',
+          year: 'numeric',
+          hour: '2-digit',
+          minute: '2-digit',
+          hour12: true
+        })
+      );
     }
 
     function getFilterParams() {
@@ -199,7 +216,7 @@
         if (players.length === 0) {
           playersTableBody.innerHTML = `
             <tr>
-              <td colspan="10" class="empty-state">No registered players match the current filter.</td>
+              <td colspan="11" class="empty-state">No registered players match the current filter.</td>
             </tr>`;
           return;
         }
@@ -224,6 +241,7 @@
             <td><span class="badge badge-jersey">${escapeHtml(p.jerseySize)}</span></td>
             <td>${escapeHtml(p.foodPreference || '-')}</td>
             <td>${escapeHtml(p.email)}</td>
+            <td style="white-space: nowrap;">${formatSubmittedAt(p.registeredAt)}</td>
             <td class="no-print">
               <button class="btn btn-danger" onclick="deletePlayer('${escapeHtml(p.id)}', '${escapeHtml(p.playerName)}')">Delete</button>
             </td>
@@ -233,7 +251,7 @@
       } catch {
         playersTableBody.innerHTML = `
           <tr>
-            <td colspan="10" class="empty-state">Failed to load players.</td>
+            <td colspan="11" class="empty-state">Failed to load players.</td>
           </tr>`;
       }
     }

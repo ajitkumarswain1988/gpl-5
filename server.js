@@ -364,7 +364,7 @@ app.get('/api/report/csv', requireAdminApi, (req, res) => {
     'Food Preference',
     'Email address',
     'Photo URL',
-    'Registered At'
+    'Submitted Date & Time'
   ];
   const rows = players.map((p) =>
     [
