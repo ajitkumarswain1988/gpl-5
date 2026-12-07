@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GPL-5 Player Registration Form</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-icon">
+          <img src="/images/gpl5-logo.png" alt="GPL-5 Logo" />
+        </div>
+        <div>
+          <h1>GPL-5</h1>
+          <p>5th GU Premier League 2027 &mdash; Player Registration</p>
+        </div>
+      </div>
+      <nav class="nav-links">
+        <a href="/" class="nav-link active">GPL-5 Registration Form</a>
+        <a href="/login" class="nav-link">Admin Login</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="card">
+      <div class="form-brand-banner">
+        <img src="/images/gpl5-logo.png" alt="GPL-5 Official Logo" class="form-brand-logo" />
+        <div>
+          <h2>GPL-5 Player Registration Form</h2>
+          <p>5th GU Premier League 2027 &mdash; Please fill in all required player details and upload a clear photo.</p>
+        </div>
+      </div>
+
+      <div id="alertBox" class="alert"></div>
+
+      <form id="registrationForm" novalidate>
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="playerName">Name of the Player <span class="req">*</span></label>
+            <input type="text" id="playerName" name="playerName" placeholder="e.g. Rohit Sharma" required />
+          </div>
+
+          <div class="form-group">
+            <label for="branchName">Branch Name <span class="req">*</span></label>
+            <input type="text" id="branchName" name="branchName" placeholder="e.g. Mumbai / CSE / Main Branch" required />
+          </div>
+
+          <div class="form-group">
+            <label for="dob">DOB (Date of Birth) <span class="req">*</span></label>
+            <input type="date" id="dob" name="dob" required />
+          </div>
+
+          <div class="form-group">
+            <label for="mobileNumber">Mobile Number <span class="req">*</span></label>
+            <input type="tel" id="mobileNumber" name="mobileNumber" placeholder="10-digit mobile number" maxlength="10" required />
+          </div>
+
+          <div class="form-group">
+            <label for="role">Role <span class="req">*</span></label>
+            <select id="role" name="role" required>
+              <option value="">-- Select Player Role --</option>
+              <option value="Batting">Batting</option>
+              <option value="Bowling">Bowling</option>
+              <option value="Batting All rounder">Batting All rounder</option>
+              <option value="Bowling Allrounder">Bowling Allrounder</option>
+              <option value="wicketkeeper">wicketkeeper</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="jerseySize">Jersey Size <span class="req">*</span></label>
+            <select id="jerseySize" name="jerseySize" required>
+              <option value="">-- Select Jersey Size --</option>
+              <option value="S">S</option>
+              <option value="M">M</option>
+              <option value="L">L</option>
+              <option value="XL">XL</option>
+              <option value="XXL">XXL</option>
+              <option value="XXXL">XXXL</option>
+            </select>
+          </div>
+
+          <div class="form-group full-width">
+            <label for="email">Email address <span class="req">*</span></label>
+            <input type="email" id="email" name="email" placeholder="player@example.com" required />
+          </div>
+
+          <div class="form-group full-width">
+            <label for="photoInput">Photo <span class="req">*</span></label>
+            <div class="photo-upload-box">
+              <div class="photo-preview" id="photoPreview">No Photo</div>
+              <div class="photo-controls">
+                <input type="file" id="photoInput" accept="image/png,image/jpeg,image/webp,image/gif" required />
+                <span class="hint">Accepted: PNG, JPG, WEBP, GIF (max 5 MB)</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="form-actions">
+          <button type="reset" class="btn btn-secondary" id="resetBtn">Clear Form</button>
+          <button type="submit" class="btn btn-primary" id="submitBtn">Submit Registration</button>
+        </div>
+      </form>
+    </div>
+  </main>
+
+  <script>
+    const form = document.getElementById('registrationForm');
+    const photoInput = document.getElementById('photoInput');
+    const photoPreview = document.getElementById('photoPreview');
+    const alertBox = document.getElementById('alertBox');
+    const submitBtn = document.getElementById('submitBtn');
+    const resetBtn = document.getElementById('resetBtn');
+
+    let photoDataUrl = '';
+
+    function showAlert(type, message) {
+      alertBox.className = `alert show alert-${type}`;
+      alertBox.innerHTML = message;
+      alertBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
+    function clearAlert() {
+      alertBox.className = 'alert';
+      alertBox.innerHTML = '';
+    }
+
+    photoInput.addEventListener('change', () => {
+      const file = photoInput.files[0];
+      if (!file) {
+        photoDataUrl = '';
+        photoPreview.innerHTML = 'No Photo';
+        return;
+      }
+      if (file.size > 5 * 1024 * 1024) {
+        showAlert('error', 'Photo must be smaller than 5 MB.');
+        photoInput.value = '';
+        photoDataUrl = '';
+        photoPreview.innerHTML = 'No Photo';
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        photoDataUrl = e.target.result;
+        photoPreview.innerHTML = `<img src="${photoDataUrl}" alt="Player Preview" />`;
+      };
+      reader.readAsDataURL(file);
+    });
+
+    resetBtn.addEventListener('click', () => {
+      photoDataUrl = '';
+      photoPreview.innerHTML = 'No Photo';
+      clearAlert();
+    });
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      clearAlert();
+
+      const payload = {
+        playerName: document.getElementById('playerName').value.trim(),
+        branchName: document.getElementById('branchName').value.trim(),
+        dob: document.getElementById('dob').value.trim(),
+        mobileNumber: document.getElementById('mobileNumber').value.trim(),
+        role: document.getElementById('role').value,
+        jerseySize: document.getElementById('jerseySize').value,
+        email: document.getElementById('email').value.trim(),
+        photo: photoDataUrl
+      };
+
+      if (!payload.playerName || !payload.branchName || !payload.dob || !payload.mobileNumber || !payload.role || !payload.jerseySize || !payload.email || !payload.photo) {
+        showAlert('error', 'Please complete all required fields and upload a player photo.');
+        return;
+      }
+
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Submitting...';
+
+      try {
+        const res = await fetch('/api/players', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          showAlert('error', data.error || 'Registration failed.');
+        } else {
+          showAlert(
+            'success',
+            `<strong>Registration Successful!</strong> Thank you, <strong>${data.player.playerName}</strong>! You are registered for <strong>GPL-5</strong> (Registration ID: <code>${data.player.id}</code>).`
+          );
+          form.reset();
+          photoDataUrl = '';
+          photoPreview.innerHTML = 'No Photo';
+        }
+      } catch (err) {
+        showAlert('error', 'Network error while submitting registration.');
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Submit Registration';
+      }
+    });
+  </script>
+</body>
+</html>

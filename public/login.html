@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GPL-5 Admin Login</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-icon">
+          <img src="/images/gpl5-logo.png" alt="GPL-5 Logo" />
+        </div>
+        <div>
+          <h1>GPL-5 Portal</h1>
+          <p>5th GU Premier League 2027</p>
+        </div>
+      </div>
+      <nav class="nav-links">
+        <a href="/" class="nav-link">GPL-5 Registration Form</a>
+        <a href="/login" class="nav-link active">Admin Login</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="login-container">
+    <div class="card">
+      <div class="login-logo-wrap">
+        <img src="/images/gpl5-logo.png" alt="GPL-5 Logo" class="login-logo" />
+        <h2 style="margin-top: 0.75rem; font-size: 1.35rem;">Admin Login</h2>
+        <p class="hint" style="margin-top: 0.25rem; font-size: 0.88rem;">
+          Sign in as Admin to view all player details and reports.
+        </p>
+      </div>
+
+      <div id="alertBox" class="alert"></div>
+
+      <form id="loginForm" novalidate>
+        <div class="form-group" style="margin-bottom: 1rem;">
+          <label for="username">Admin Username <span class="req">*</span></label>
+          <input type="text" id="username" name="username" placeholder="Enter admin username" autocomplete="username" required />
+        </div>
+
+        <div class="form-group" style="margin-bottom: 1.25rem;">
+          <label for="password">Password <span class="req">*</span></label>
+          <input type="password" id="password" name="password" placeholder="Enter password" autocomplete="current-password" required />
+        </div>
+
+        <button type="submit" class="btn btn-primary" id="loginBtn" style="width: 100%;">
+          Sign In to Admin Dashboard
+        </button>
+      </form>
+
+      <div style="margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--border); text-align: center;">
+        <p class="hint" style="font-size: 0.86rem;">
+          Are you a player? Players only access the registration form.
+        </p>
+        <a href="/" class="btn btn-secondary" style="margin-top: 0.6rem; width: 100%;">
+          Open GPL-5 Player Registration Form
+        </a>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    const loginForm = document.getElementById('loginForm');
+    const alertBox = document.getElementById('alertBox');
+    const loginBtn = document.getElementById('loginBtn');
+
+    function showError(msg) {
+      alertBox.className = 'alert show alert-error';
+      alertBox.textContent = msg;
+    }
+
+    loginForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      alertBox.className = 'alert';
+      const username = document.getElementById('username').value.trim();
+      const password = document.getElementById('password').value;
+
+      if (!username || !password) {
+        showError('Please enter both username and password.');
+        return;
+      }
+
+      loginBtn.disabled = true;
+      loginBtn.textContent = 'Signing in...';
+
+      try {
+        const res = await fetch('/api/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username, password })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          showError(data.error || 'Login failed.');
+          loginBtn.disabled = false;
+          loginBtn.textContent = 'Sign In to Admin Dashboard';
+          return;
+        }
+        window.location.href = '/admin';
+      } catch {
+        showError('Network error while signing in.');
+        loginBtn.disabled = false;
+        loginBtn.textContent = 'Sign In to Admin Dashboard';
+      }
+    });
+  </script>
+</body>
+</html>

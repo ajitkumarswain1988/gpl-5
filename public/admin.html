@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GPL-5 Admin Dashboard &amp; Player Report</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-icon">
+          <img src="/images/gpl5-logo.png" alt="GPL-5 Logo" />
+        </div>
+        <div>
+          <h1>GPL-5 Admin Dashboard &amp; Report</h1>
+          <p>5th GU Premier League 2027 &mdash; Registered Players &amp; Reports</p>
+        </div>
+      </div>
+      <nav class="nav-links">
+        <a href="/" class="nav-link">GPL-5 Registration Form</a>
+        <a href="/admin" class="nav-link active">Admin Dashboard &amp; Report</a>
+        <button type="button" class="nav-link" id="logoutBtn" style="border: none; cursor: pointer;">Logout</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container-wide">
+    <!-- KPI Summary Cards -->
+    <section class="kpi-grid" id="kpiGrid">
+      <div class="kpi-card">
+        <div class="kpi-label">Total Players</div>
+        <div class="kpi-value" id="kpiTotal">0</div>
+        <div class="kpi-sub">Registered in squad</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Branches</div>
+        <div class="kpi-value" id="kpiBranches">0</div>
+        <div class="kpi-sub">Unique branches</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Role Breakdown</div>
+        <div class="kpi-sub" id="kpiRoles" style="margin-top: 0.4rem; color: var(--text);">Loading...</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Jersey Sizes</div>
+        <div class="kpi-sub" id="kpiJerseys" style="margin-top: 0.4rem; color: var(--text);">Loading...</div>
+      </div>
+    </section>
+
+    <!-- Report & Table Card -->
+    <section class="card">
+      <div class="card-header">
+        <h2>Registered Players Report</h2>
+        <p>Filter, inspect, print, or export the complete player registration report.</p>
+      </div>
+
+      <div class="toolbar">
+        <div class="filters">
+          <input type="text" id="searchInput" placeholder="Search name, branch, mobile, email..." />
+          <select id="roleFilter">
+            <option value="">All Roles</option>
+            <option value="Batting">Batting</option>
+            <option value="Bowling">Bowling</option>
+            <option value="Batting All rounder">Batting All rounder</option>
+            <option value="Bowling Allrounder">Bowling Allrounder</option>
+            <option value="wicketkeeper">wicketkeeper</option>
+          </select>
+          <select id="jerseyFilter">
+            <option value="">All Jersey Sizes</option>
+            <option value="S">S</option>
+            <option value="M">M</option>
+            <option value="L">L</option>
+            <option value="XL">XL</option>
+            <option value="XXL">XXL</option>
+            <option value="XXXL">XXXL</option>
+          </select>
+        </div>
+
+        <div class="toolbar-actions">
+          <button class="btn btn-secondary" id="printBtn" type="button">Print / PDF Report</button>
+          <a class="btn btn-primary" id="exportCsvBtn" href="/api/report/csv">Export CSV</a>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Photo</th>
+              <th>Name of the Player</th>
+              <th>Branch Name</th>
+              <th>DOB</th>
+              <th>Mobile Number</th>
+              <th>Role</th>
+              <th>Jersey Size</th>
+              <th>Email address</th>
+              <th class="no-print">Action</th>
+            </tr>
+          </thead>
+          <tbody id="playersTableBody">
+            <tr>
+              <td colspan="9" class="empty-state">Loading players...</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <!-- Photo Modal -->
+  <div class="modal" id="photoModal">
+    <div class="modal-content">
+      <img id="modalImg" src="" alt="Player Photo" />
+      <p id="modalCaption" style="margin-top: 0.5rem; font-weight: 600;"></p>
+      <button class="btn btn-secondary" id="closeModalBtn" style="margin-top: 0.75rem;">Close</button>
+    </div>
+  </div>
+
+  <script>
+    const searchInput = document.getElementById('searchInput');
+    const roleFilter = document.getElementById('roleFilter');
+    const jerseyFilter = document.getElementById('jerseyFilter');
+    const playersTableBody = document.getElementById('playersTableBody');
+    const exportCsvBtn = document.getElementById('exportCsvBtn');
+    const printBtn = document.getElementById('printBtn');
+
+    const photoModal = document.getElementById('photoModal');
+    const modalImg = document.getElementById('modalImg');
+    const modalCaption = document.getElementById('modalCaption');
+    const closeModalBtn = document.getElementById('closeModalBtn');
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function getFilterParams() {
+      const params = new URLSearchParams();
+      if (searchInput.value.trim()) params.set('search', searchInput.value.trim());
+      if (roleFilter.value) params.set('role', roleFilter.value);
+      if (jerseyFilter.value) params.set('jerseySize', jerseyFilter.value);
+      return params.toString();
+    }
+
+    async function loadStats() {
+      try {
+        const res = await fetch('/api/stats');
+        if (res.status === 401) {
+          window.location.href = '/login';
+          return;
+        }
+        const stats = await res.json();
+        document.getElementById('kpiTotal').textContent = stats.totalPlayers;
+        document.getElementById('kpiBranches').textContent = stats.totalBranches;
+
+        const roleText = Object.entries(stats.byRole)
+          .map(([k, v]) => `${k}: <strong>${v}</strong>`)
+          .join(' &middot; ');
+        document.getElementById('kpiRoles').innerHTML = roleText;
+
+        const jerseyText = Object.entries(stats.byJerseySize)
+          .map(([k, v]) => `${k}: <strong>${v}</strong>`)
+          .join(' &middot; ');
+        document.getElementById('kpiJerseys').innerHTML = jerseyText;
+      } catch {
+        // Ignore stats error
+      }
+    }
+
+    async function loadPlayers() {
+      const qs = getFilterParams();
+      exportCsvBtn.href = qs ? `/api/report/csv?${qs}` : '/api/report/csv';
+
+      try {
+        const res = await fetch(qs ? `/api/players?${qs}` : '/api/players');
+        if (res.status === 401) {
+          window.location.href = '/login';
+          return;
+        }
+        const data = await res.json();
+        const players = data.players || [];
+
+        if (players.length === 0) {
+          playersTableBody.innerHTML = `
+            <tr>
+              <td colspan="9" class="empty-state">No registered players match the current filter.</td>
+            </tr>`;
+          return;
+        }
+
+        playersTableBody.innerHTML = players
+          .map(
+            (p) => `
+          <tr>
+            <td>
+              <img
+                src="${escapeHtml(p.photoUrl)}"
+                alt="${escapeHtml(p.playerName)}"
+                class="avatar"
+                onclick="openPhoto('${escapeHtml(p.photoUrl)}', '${escapeHtml(p.playerName)}')"
+              />
+            </td>
+            <td><strong>${escapeHtml(p.playerName)}</strong><br><span class="hint">ID: ${escapeHtml(p.id)}</span></td>
+            <td>${escapeHtml(p.branchName)}</td>
+            <td>${escapeHtml(p.dob)}</td>
+            <td>${escapeHtml(p.mobileNumber)}</td>
+            <td><span class="badge badge-role">${escapeHtml(p.role)}</span></td>
+            <td><span class="badge badge-jersey">${escapeHtml(p.jerseySize)}</span></td>
+            <td>${escapeHtml(p.email)}</td>
+            <td class="no-print">
+              <button class="btn btn-danger" onclick="deletePlayer('${escapeHtml(p.id)}', '${escapeHtml(p.playerName)}')">Delete</button>
+            </td>
+          </tr>`
+          )
+          .join('');
+      } catch {
+        playersTableBody.innerHTML = `
+          <tr>
+            <td colspan="9" class="empty-state">Failed to load players.</td>
+          </tr>`;
+      }
+    }
+
+    window.openPhoto = (url, name) => {
+      modalImg.src = url;
+      modalCaption.textContent = name;
+      photoModal.classList.add('open');
+    };
+
+    closeModalBtn.addEventListener('click', () => photoModal.classList.remove('open'));
+    photoModal.addEventListener('click', (e) => {
+      if (e.target === photoModal) photoModal.classList.remove('open');
+    });
+
+    window.deletePlayer = async (id, name) => {
+      if (!confirm(`Remove player "${name}" (${id})?`)) return;
+      const res = await fetch(`/api/players/${encodeURIComponent(id)}`, { method: 'DELETE' });
+      if (res.ok) {
+        await Promise.all([loadStats(), loadPlayers()]);
+      }
+    };
+
+    printBtn.addEventListener('click', () => window.print());
+
+    document.getElementById('logoutBtn').addEventListener('click', async () => {
+      await fetch('/api/logout', { method: 'POST' });
+      window.location.href = '/login';
+    });
+
+    searchInput.addEventListener('input', loadPlayers);
+    roleFilter.addEventListener('change', loadPlayers);
+    jerseyFilter.addEventListener('change', loadPlayers);
+
+    loadStats();
+    loadPlayers();
+  </script>
+</body>
+</html>
