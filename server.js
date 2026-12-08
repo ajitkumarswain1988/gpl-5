@@ -2,6 +2,7 @@ const express = require('express');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const os = require('os');
 
 // Load .env variables without overriding existing host/platform environment variables
 (function loadEnvFile() {
@@ -31,10 +32,16 @@ const SESSION_COOKIE = 'gpl5_session';
 const SESSION_TTL_MS = 8 * 60 * 60 * 1000;
 
 const ROOT_DIR = __dirname;
+const STORAGE_DIR = process.env.DATA_STORAGE_DIR
+  ? path.resolve(process.env.DATA_STORAGE_DIR)
+  : process.platform !== 'win32'
+    ? path.join(os.homedir(), 'gpl5-storage')
+    : ROOT_DIR;
 const PUBLIC_DIR = path.join(ROOT_DIR, 'public');
-const DATA_DIR = path.join(ROOT_DIR, 'data');
-const UPLOADS_DIR = path.join(ROOT_DIR, 'uploads');
+const DATA_DIR = path.join(STORAGE_DIR, 'data');
+const UPLOADS_DIR = path.join(STORAGE_DIR, 'uploads');
 const DATA_FILE = path.join(DATA_DIR, 'players.json');
+const BACKUP_FILE = path.join(DATA_DIR, 'players.backup.json');
 
 const VALID_ROLES = [
   'Batting',
@@ -69,7 +76,13 @@ function readPlayers() {
 }
 
 function writePlayers(players) {
-  fs.writeFileSync(DATA_FILE, JSON.stringify(players, null, 2), 'utf8');
+  const payload = JSON.stringify(players, null, 2);
+  if (fs.existsSync(DATA_FILE)) {
+    fs.copyFileSync(DATA_FILE, BACKUP_FILE);
+  }
+  const tmpFile = `${DATA_FILE}.tmp`;
+  fs.writeFileSync(tmpFile, payload, 'utf8');
+  fs.renameSync(tmpFile, DATA_FILE);
 }
 
 function parseCookies(req) {
@@ -342,7 +355,7 @@ app.delete('/api/players/:id', requireAdminApi, (req, res) => {
   writePlayers(players);
 
   if (removed.photoUrl) {
-    const photoPath = path.join(ROOT_DIR, removed.photoUrl.replace(/^\//, ''));
+    const photoPath = path.join(UPLOADS_DIR, path.basename(removed.photoUrl));
     if (fs.existsSync(photoPath)) {
       fs.unlinkSync(photoPath);
     }
