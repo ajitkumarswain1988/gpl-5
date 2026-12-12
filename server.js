@@ -42,6 +42,8 @@ const DATA_DIR = path.join(STORAGE_DIR, 'data');
 const UPLOADS_DIR = path.join(STORAGE_DIR, 'uploads');
 const DATA_FILE = path.join(DATA_DIR, 'players.json');
 const BACKUP_FILE = path.join(DATA_DIR, 'players.backup.json');
+const TEAMS_FILE = path.join(DATA_DIR, 'teams.json');
+const TEAMS_BACKUP_FILE = path.join(DATA_DIR, 'teams.backup.json');
 
 const VALID_ROLES = [
   'Batting',
@@ -66,6 +68,27 @@ if (!fs.existsSync(DATA_FILE)) {
   fs.writeFileSync(DATA_FILE, '[]', 'utf8');
 }
 
+function defaultTeamsState() {
+  return {
+    status: 'draft',
+    finalizedAt: null,
+    finalizedBy: null,
+    updatedAt: null,
+    updatedBy: null,
+    teams: [
+      { id: 'team1', name: 'Team 1', playerIds: [] },
+      { id: 'team2', name: 'Team 2', playerIds: [] },
+      { id: 'team3', name: 'Team 3', playerIds: [] }
+    ],
+    history: [],
+    auditLog: []
+  };
+}
+
+if (!fs.existsSync(TEAMS_FILE)) {
+  fs.writeFileSync(TEAMS_FILE, JSON.stringify(defaultTeamsState(), null, 2), 'utf8');
+}
+
 function readPlayers() {
   try {
     const raw = fs.readFileSync(DATA_FILE, 'utf8');
@@ -83,6 +106,122 @@ function writePlayers(players) {
   const tmpFile = `${DATA_FILE}.tmp`;
   fs.writeFileSync(tmpFile, payload, 'utf8');
   fs.renameSync(tmpFile, DATA_FILE);
+}
+
+function readTeamsState() {
+  try {
+    const raw = fs.readFileSync(TEAMS_FILE, 'utf8');
+    const parsed = JSON.parse(raw);
+    if (!parsed || !Array.isArray(parsed.teams) || parsed.teams.length !== 3) {
+      return defaultTeamsState();
+    }
+    return {
+      ...defaultTeamsState(),
+      ...parsed,
+      history: Array.isArray(parsed.history) ? parsed.history : [],
+      auditLog: Array.isArray(parsed.auditLog) ? parsed.auditLog : []
+    };
+  } catch {
+    return defaultTeamsState();
+  }
+}
+
+function writeTeamsState(state) {
+  const payload = JSON.stringify(state, null, 2);
+  if (fs.existsSync(TEAMS_FILE)) {
+    fs.copyFileSync(TEAMS_FILE, TEAMS_BACKUP_FILE);
+  }
+  const tmpFile = `${TEAMS_FILE}.tmp`;
+  fs.writeFileSync(tmpFile, payload, 'utf8');
+  fs.renameSync(tmpFile, TEAMS_FILE);
+}
+
+function appendAudit(state, adminId, action, details) {
+  const now = new Date();
+  state.auditLog.unshift({
+    id: crypto.randomUUID().slice(0, 8).toUpperCase(),
+    timestamp: now.toISOString(),
+    date: now.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }),
+    time: now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true }),
+    adminId,
+    action,
+    details
+  });
+}
+
+function validateTeamsPayload(teamsInput, players) {
+  if (!Array.isArray(teamsInput) || teamsInput.length !== 3) {
+    return { error: 'Exactly 3 teams (team1, team2, team3) are required.' };
+  }
+  const expectedIds = ['team1', 'team2', 'team3'];
+  const validPlayerIds = new Set(players.map((p) => p.id));
+  const seenPlayers = new Set();
+  const normalizedTeams = [];
+
+  for (let i = 0; i < 3; i++) {
+    const expectedId = expectedIds[i];
+    const t = teamsInput.find((item) => item && item.id === expectedId);
+    if (!t) {
+      return { error: `Missing required team slot: ${expectedId}.` };
+    }
+    const name = String(t.name || '').trim();
+    if (!name || name.length > 50) {
+      return { error: `Team name for ${expectedId} must be between 1 and 50 characters.` };
+    }
+    if (!Array.isArray(t.playerIds)) {
+      return { error: `Invalid player list for ${name}.` };
+    }
+    const cleanIds = [];
+    for (const rawId of t.playerIds) {
+      const pid = String(rawId || '').trim();
+      if (!validPlayerIds.has(pid)) {
+        return { error: `Unknown or deleted player ID: ${pid}.` };
+      }
+      if (seenPlayers.has(pid)) {
+        return { error: `Duplicate player allocation is not allowed (Player ID: ${pid}).` };
+      }
+      seenPlayers.add(pid);
+      cleanIds.push(pid);
+    }
+    normalizedTeams.push({ id: expectedId, name, playerIds: cleanIds });
+  }
+
+  return { teams: normalizedTeams, allocatedSet: seenPlayers };
+}
+
+function buildTeamsResponse(state, players) {
+  const playerMap = new Map(players.map((p) => [p.id, p]));
+  const allocatedIds = new Set();
+  const teams = state.teams.map((t) => {
+    const validIds = (t.playerIds || []).filter((id) => {
+      if (!playerMap.has(id) || allocatedIds.has(id)) return false;
+      allocatedIds.add(id);
+      return true;
+    });
+    return {
+      id: t.id,
+      name: t.name,
+      playerIds: validIds,
+      players: validIds.map((id) => playerMap.get(id)),
+      count: validIds.length
+    };
+  });
+
+  const unassignedPlayers = players.filter((p) => !allocatedIds.has(p.id));
+  return {
+    status: state.status,
+    finalizedAt: state.finalizedAt,
+    finalizedBy: state.finalizedBy,
+    updatedAt: state.updatedAt,
+    updatedBy: state.updatedBy,
+    totalPlayers: players.length,
+    allocatedCount: allocatedIds.size,
+    unassignedCount: unassignedPlayers.length,
+    teams,
+    unassignedPlayers,
+    history: state.history,
+    auditLog: state.auditLog
+  };
 }
 
 function parseCookies(req) {
@@ -174,7 +313,7 @@ function escapeCsv(val) {
 
 function requireAdminApi(req, res, next) {
   const session = getSession(req);
-  if (!session) {
+  if (!session || session.role !== 'admin') {
     return res.status(401).json({ error: 'Admin authentication required.' });
   }
   req.adminSession = session;
@@ -196,6 +335,7 @@ app.post('/api/login', (req, res) => {
   const token = crypto.randomBytes(32).toString('hex');
   sessions.set(token, {
     username: ADMIN_USER,
+    role: 'admin',
     expiresAt: Date.now() + SESSION_TTL_MS
   });
 
@@ -360,7 +500,281 @@ app.delete('/api/players/:id', requireAdminApi, (req, res) => {
       fs.unlinkSync(photoPath);
     }
   }
+
+  // Keep team allocation consistent without deleting other team data
+  const teamsState = readTeamsState();
+  let removedFromTeam = null;
+  for (const team of teamsState.teams) {
+    const pIdx = team.playerIds.indexOf(id);
+    if (pIdx !== -1) {
+      team.playerIds.splice(pIdx, 1);
+      removedFromTeam = team.name;
+    }
+  }
+  if (removedFromTeam) {
+    appendAudit(
+      teamsState,
+      req.adminSession.username,
+      'PLAYER_REMOVED_FROM_ROSTER',
+      `Removed ${removed.playerName} (${id}) from ${removedFromTeam} after roster deletion`
+    );
+    writeTeamsState(teamsState);
+  }
+
   return res.json({ deleted: id });
+});
+
+// ==========================================
+// Team Allocation Module (Strictly Admin-Only)
+// ==========================================
+
+app.get('/api/teams', requireAdminApi, (req, res) => {
+  const players = readPlayers();
+  const state = readTeamsState();
+  return res.json(buildTeamsResponse(state, players));
+});
+
+app.post('/api/teams/draft', requireAdminApi, (req, res) => {
+  const state = readTeamsState();
+  if (state.status === 'finalized') {
+    return res.status(409).json({
+      error: 'Allocation is finalized. Use Transfer Player or Reallocate All Players to modify.'
+    });
+  }
+
+  const players = readPlayers();
+  const validation = validateTeamsPayload(req.body?.teams, players);
+  if (validation.error) {
+    return res.status(400).json({ error: validation.error });
+  }
+
+  const now = new Date().toISOString();
+  state.teams = validation.teams;
+  state.status = 'draft';
+  state.updatedAt = now;
+  state.updatedBy = req.adminSession.username;
+
+  const summary = state.teams.map((t) => `${t.name}: ${t.playerIds.length}`).join(', ');
+  appendAudit(state, req.adminSession.username, 'SAVE_DRAFT', `Saved draft (${summary})`);
+  writeTeamsState(state);
+
+  return res.json(buildTeamsResponse(state, players));
+});
+
+app.post('/api/teams/finalize', requireAdminApi, (req, res) => {
+  const state = readTeamsState();
+  if (state.status === 'finalized') {
+    return res.status(409).json({ error: 'Team allocation is already finalized.' });
+  }
+
+  const players = readPlayers();
+  if (players.length === 0) {
+    return res.status(400).json({ error: 'Cannot finalize with 0 registered players.' });
+  }
+
+  const validation = validateTeamsPayload(req.body?.teams, players);
+  if (validation.error) {
+    return res.status(400).json({ error: validation.error });
+  }
+
+  const unassignedCount = players.length - validation.allocatedSet.size;
+  if (unassignedCount > 0) {
+    return res.status(400).json({
+      error: `All eligible registered players must be allocated before finalizing (${unassignedCount} unassigned remaining).`
+    });
+  }
+
+  const now = new Date();
+  const iso = now.toISOString();
+  state.teams = validation.teams;
+  state.status = 'finalized';
+  state.finalizedAt = iso;
+  state.finalizedBy = req.adminSession.username;
+  state.updatedAt = iso;
+  state.updatedBy = req.adminSession.username;
+
+  const summary = state.teams.map((t) => `${t.name}: ${t.playerIds.length}`).join(' | ');
+  state.history.unshift({
+    id: crypto.randomUUID().slice(0, 8).toUpperCase(),
+    timestamp: iso,
+    date: now.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }),
+    time: now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true }),
+    adminId: req.adminSession.username,
+    action: 'FINALIZED',
+    summary
+  });
+  appendAudit(state, req.adminSession.username, 'FINALIZE_ALLOCATION', `Finalized teams (${summary})`);
+  writeTeamsState(state);
+
+  return res.json(buildTeamsResponse(state, players));
+});
+
+app.patch('/api/teams/rename', requireAdminApi, (req, res) => {
+  const teamId = String(req.body?.teamId || '').trim();
+  const newName = String(req.body?.name || '').trim();
+  if (!['team1', 'team2', 'team3'].includes(teamId)) {
+    return res.status(400).json({ error: 'Invalid team ID.' });
+  }
+  if (!newName || newName.length > 50) {
+    return res.status(400).json({ error: 'Team name must be between 1 and 50 characters.' });
+  }
+
+  const state = readTeamsState();
+  const team = state.teams.find((t) => t.id === teamId);
+  if (!team) {
+    return res.status(404).json({ error: 'Team not found.' });
+  }
+
+  const oldName = team.name;
+  if (oldName === newName) {
+    return res.json(buildTeamsResponse(state, readPlayers()));
+  }
+
+  team.name = newName;
+  state.updatedAt = new Date().toISOString();
+  state.updatedBy = req.adminSession.username;
+  appendAudit(state, req.adminSession.username, 'RENAME_TEAM', `Renamed "${oldName}" to "${newName}"`);
+  writeTeamsState(state);
+
+  return res.json(buildTeamsResponse(state, readPlayers()));
+});
+
+app.post('/api/teams/transfer', requireAdminApi, (req, res) => {
+  const playerId = String(req.body?.playerId || '').trim();
+  const fromTeamId = String(req.body?.fromTeamId || '').trim();
+  const toTeamId = String(req.body?.toTeamId || '').trim();
+
+  if (!playerId || !fromTeamId || !toTeamId) {
+    return res.status(400).json({ error: 'playerId, fromTeamId, and toTeamId are required.' });
+  }
+  if (fromTeamId === toTeamId) {
+    return res.status(400).json({ error: 'Source and destination teams must be different.' });
+  }
+
+  const players = readPlayers();
+  const player = players.find((p) => p.id === playerId);
+  if (!player) {
+    return res.status(404).json({ error: 'Player not found.' });
+  }
+
+  const state = readTeamsState();
+  const fromTeam = state.teams.find((t) => t.id === fromTeamId);
+  const toTeam = state.teams.find((t) => t.id === toTeamId);
+  if (!fromTeam || !toTeam) {
+    return res.status(400).json({ error: 'Invalid source or destination team.' });
+  }
+
+  const idx = fromTeam.playerIds.indexOf(playerId);
+  if (idx === -1) {
+    return res.status(400).json({ error: `${player.playerName} is not currently in ${fromTeam.name}.` });
+  }
+  if (toTeam.playerIds.includes(playerId)) {
+    return res.status(409).json({ error: `${player.playerName} is already in ${toTeam.name}.` });
+  }
+
+  fromTeam.playerIds.splice(idx, 1);
+  toTeam.playerIds.push(playerId);
+
+  const now = new Date();
+  const iso = now.toISOString();
+  state.updatedAt = iso;
+  state.updatedBy = req.adminSession.username;
+
+  const msg = `Transferred ${player.playerName} (${player.id}) from ${fromTeam.name} to ${toTeam.name}`;
+  appendAudit(state, req.adminSession.username, 'TRANSFER_PLAYER', msg);
+  if (state.status === 'finalized') {
+    state.history.unshift({
+      id: crypto.randomUUID().slice(0, 8).toUpperCase(),
+      timestamp: iso,
+      date: now.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }),
+      time: now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true }),
+      adminId: req.adminSession.username,
+      action: 'TRANSFER',
+      summary: msg
+    });
+  }
+  writeTeamsState(state);
+
+  return res.json(buildTeamsResponse(state, players));
+});
+
+app.post('/api/teams/reallocate', requireAdminApi, (req, res) => {
+  const mode = req.body?.mode === 'clear' ? 'clear' : 'unlock';
+  const state = readTeamsState();
+  const players = readPlayers();
+
+  if (mode === 'clear') {
+    for (const t of state.teams) {
+      t.playerIds = [];
+    }
+  }
+  state.status = 'draft';
+  const now = new Date();
+  const iso = now.toISOString();
+  state.updatedAt = iso;
+  state.updatedBy = req.adminSession.username;
+
+  const desc =
+    mode === 'clear'
+      ? 'Cleared all team assignments and unlocked draft for full reallocation'
+      : 'Unlocked finalized allocation back to draft for redistribution';
+  state.history.unshift({
+    id: crypto.randomUUID().slice(0, 8).toUpperCase(),
+    timestamp: iso,
+    date: now.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }),
+    time: now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true }),
+    adminId: req.adminSession.username,
+    action: 'REALLOCATE',
+    summary: desc
+  });
+  appendAudit(state, req.adminSession.username, 'REALLOCATE_ALL', desc);
+  writeTeamsState(state);
+
+  return res.json(buildTeamsResponse(state, players));
+});
+
+app.get('/api/teams/export/csv', requireAdminApi, (req, res) => {
+  const players = readPlayers();
+  const state = readTeamsState();
+  const data = buildTeamsResponse(state, players);
+
+  const headers = [
+    'Team',
+    'Player ID',
+    'Name of the Player',
+    'Branch Name',
+    'Role',
+    'Jersey Size',
+    'Food Preference',
+    'Mobile Number',
+    'Email address'
+  ];
+
+  const rows = [];
+  for (const team of data.teams) {
+    for (const p of team.players) {
+      rows.push(
+        [
+          team.name,
+          p.id,
+          p.playerName,
+          p.branchName,
+          p.role,
+          p.jerseySize,
+          p.foodPreference || '',
+          p.mobileNumber,
+          p.email
+        ]
+          .map(escapeCsv)
+          .join(',')
+      );
+    }
+  }
+
+  const csv = [headers.join(','), ...rows].join('\r\n');
+  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+  res.setHeader('Content-Disposition', 'attachment; filename="gpl5-team-allocation.csv"');
+  return res.send(csv);
 });
 
 // API (Admin Only): Export CSV Report
@@ -418,10 +832,19 @@ app.get('/uploads/:file', (req, res) => {
 
 // Protected HTML routes (must be registered before express.static)
 app.get(['/admin', '/admin.html'], (req, res) => {
-  if (!getSession(req)) {
+  const session = getSession(req);
+  if (!session || session.role !== 'admin') {
     return res.redirect('/login');
   }
   return res.sendFile(path.join(PUBLIC_DIR, 'admin.html'));
+});
+
+app.get(['/teams', '/teams.html'], (req, res) => {
+  const session = getSession(req);
+  if (!session || session.role !== 'admin') {
+    return res.redirect('/login');
+  }
+  return res.sendFile(path.join(PUBLIC_DIR, 'teams.html'));
 });
 
 app.get(['/login', '/login.html'], (req, res) => {

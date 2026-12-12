@@ -1,0 +1,862 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GPL-5 Team Allocation (Admin Only)</title>
+  <link rel="stylesheet" href="/styles.css" />
+  <style>
+    .team-board {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(250px, 1fr));
+      gap: 1rem;
+      align-items: start;
+    }
+    @media (max-width: 1120px) {
+      .team-board {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+    @media (max-width: 680px) {
+      .team-board {
+        grid-template-columns: 1fr;
+      }
+    }
+    .team-col {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      min-height: 420px;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .team-col.drag-over {
+      border-color: var(--primary);
+      background: #ecfdf5;
+    }
+    .team-col-header {
+      padding: 0.9rem 1rem;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface-alt);
+      border-radius: var(--radius) var(--radius) 0 0;
+    }
+    .team-title-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+    .team-title-row h3 {
+      font-size: 1.02rem;
+      font-weight: 700;
+      color: var(--text);
+      margin: 0;
+    }
+    .team-count-pill {
+      background: var(--primary-light);
+      color: #065f46;
+      font-weight: 700;
+      font-size: 0.78rem;
+      padding: 0.2rem 0.55rem;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+    .team-list {
+      padding: 0.75rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.55rem;
+      flex: 1;
+      max-height: 540px;
+      overflow-y: auto;
+    }
+    .player-tile {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      padding: 0.55rem 0.65rem;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      background: var(--surface);
+      cursor: grab;
+      transition: box-shadow 0.15s, border-color 0.15s;
+    }
+    .player-tile:hover {
+      border-color: #94a3b8;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+    }
+    .player-tile.dragging {
+      opacity: 0.45;
+    }
+    .player-tile img {
+      width: 36px;
+      height: 36px;
+      border-radius: 7px;
+      object-fit: cover;
+      border: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .player-tile-info {
+      flex: 1;
+      min-width: 0;
+    }
+    .player-tile-name {
+      font-size: 0.88rem;
+      font-weight: 600;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .player-tile-meta {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .tile-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.25rem;
+    }
+    .mini-select {
+      padding: 0.22rem 0.35rem;
+      font-size: 0.75rem;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--text);
+    }
+    .mini-btn {
+      padding: 0.22rem 0.45rem;
+      font-size: 0.75rem;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--text);
+      cursor: pointer;
+    }
+    .mini-btn:hover {
+      background: #e2e8f0;
+    }
+    .assign-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+      margin-top: 0.6rem;
+    }
+    .status-badge {
+      display: inline-block;
+      padding: 0.25rem 0.7rem;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+    .status-draft {
+      background: #fef3c7;
+      color: #92400e;
+    }
+    .status-finalized {
+      background: var(--primary-light);
+      color: #065f46;
+    }
+    .logs-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1.25rem;
+      margin-top: 1.5rem;
+    }
+    @media (max-width: 900px) {
+      .logs-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+    .rename-row {
+      display: flex;
+      gap: 0.35rem;
+      margin-top: 0.45rem;
+    }
+    .rename-row input {
+      padding: 0.3rem 0.5rem;
+      font-size: 0.82rem;
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-icon">
+          <img src="/images/gpl5-logo.png" alt="GPL-5 Logo" />
+        </div>
+        <div>
+          <h1>GPL-5 Team Allocation</h1>
+          <p>5th GU Premier League 2027 &mdash; Admin-Only Squad Division</p>
+        </div>
+      </div>
+      <nav class="nav-links">
+        <a href="/" class="nav-link">GPL-5 Registration Form</a>
+        <a href="/admin" class="nav-link">Admin Dashboard &amp; Report</a>
+        <a href="/teams" class="nav-link active">Team Allocation</a>
+        <button type="button" class="nav-link" id="logoutBtn" style="border: none; cursor: pointer;">Logout</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container-wide">
+    <div id="alertBox" class="alert"></div>
+
+    <!-- KPI Summary -->
+    <section class="kpi-grid">
+      <div class="kpi-card">
+        <div class="kpi-label">Allocation Status</div>
+        <div style="margin-top: 0.4rem;"><span id="statusBadge" class="status-badge status-draft">Draft</span></div>
+        <div class="kpi-sub" id="statusSub">Loading...</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Unassigned Players</div>
+        <div class="kpi-value" id="kpiUnassigned" style="color: var(--accent);">0</div>
+        <div class="kpi-sub" id="kpiTotalSub">Out of 0 registered</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label" id="kpiTeam1Label">Team 1</div>
+        <div class="kpi-value" id="kpiTeam1Count">0</div>
+        <div class="kpi-sub">Assigned players</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label" id="kpiTeam2Label">Team 2</div>
+        <div class="kpi-value" id="kpiTeam2Count">0</div>
+        <div class="kpi-sub">Assigned players</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label" id="kpiTeam3Label">Team 3</div>
+        <div class="kpi-value" id="kpiTeam3Count">0</div>
+        <div class="kpi-sub">Assigned players</div>
+      </div>
+    </section>
+
+    <!-- Action Bar -->
+    <section class="card" style="padding: 1.25rem 1.5rem; margin-bottom: 1.5rem;">
+      <div class="toolbar" style="margin-bottom: 0;">
+        <div>
+          <strong style="font-size: 1rem;">Manage 3 Teams</strong>
+          <p class="hint" id="modeHint">Use checkboxes or drag-and-drop players into Team 1, Team 2, and Team 3. Click Edit to rename any team.</p>
+        </div>
+        <div class="toolbar-actions" id="actionButtons">
+          <button type="button" class="btn btn-secondary" id="saveDraftBtn">Save Draft</button>
+          <button type="button" class="btn btn-primary" id="finalizeBtn">Finalize Team Allocation</button>
+          <button type="button" class="btn btn-secondary" id="reallocateUnlockBtn" style="display: none;">Unlock &amp; Reallocate</button>
+          <button type="button" class="btn btn-danger" id="reallocateClearBtn" style="display: none; padding: 0.72rem 1rem; font-size: 0.9rem;">Clear &amp; Reallocate All</button>
+          <a class="btn btn-secondary" href="/api/teams/export/csv">Export Teams CSV</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4-Column Team Board -->
+    <section class="team-board">
+      <!-- Unassigned Pool -->
+      <div class="team-col" data-drop-target="unassigned">
+        <div class="team-col-header">
+          <div class="team-title-row">
+            <h3>Unassigned Players</h3>
+            <span class="team-count-pill" id="unassignedPill" style="background: #fef3c7; color: #92400e;">0</span>
+          </div>
+          <div style="margin-top: 0.55rem; display: flex; gap: 0.4rem;">
+            <input type="text" id="poolSearch" placeholder="Search player..." style="padding: 0.38rem 0.55rem; font-size: 0.82rem;" />
+            <select id="poolRoleFilter" style="padding: 0.38rem 0.45rem; font-size: 0.82rem; width: auto;">
+              <option value="">All Roles</option>
+              <option value="Batting">Batting</option>
+              <option value="Bowling">Bowling</option>
+              <option value="Batting All rounder">Batting All rounder</option>
+              <option value="Bowling Allrounder">Bowling Allrounder</option>
+              <option value="wicketkeeper">wicketkeeper</option>
+            </select>
+          </div>
+          <div class="assign-bar" id="bulkAssignBar">
+            <label style="font-size: 0.78rem; display: flex; align-items: center; gap: 0.25rem; cursor: pointer;">
+              <input type="checkbox" id="selectAllUnassigned" /> All
+            </label>
+            <button type="button" class="mini-btn" data-assign-team="team1" id="assignBtn1">+ Team 1</button>
+            <button type="button" class="mini-btn" data-assign-team="team2" id="assignBtn2">+ Team 2</button>
+            <button type="button" class="mini-btn" data-assign-team="team3" id="assignBtn3">+ Team 3</button>
+          </div>
+        </div>
+        <div class="team-list" id="unassignedList"></div>
+      </div>
+
+      <!-- Team 1 -->
+      <div class="team-col" data-drop-target="team1">
+        <div class="team-col-header">
+          <div class="team-title-row">
+            <h3 id="title-team1">Team 1</h3>
+            <div style="display: flex; align-items: center; gap: 0.35rem;">
+              <button type="button" class="mini-btn" onclick="toggleRename('team1')">Edit Name</button>
+              <span class="team-count-pill" id="pill-team1">0</span>
+            </div>
+          </div>
+          <div class="rename-row" id="rename-team1" style="display: none;">
+            <input type="text" id="input-team1" maxlength="50" />
+            <button type="button" class="mini-btn" onclick="saveRename('team1')">Save</button>
+            <button type="button" class="mini-btn" onclick="toggleRename('team1', false)">Cancel</button>
+          </div>
+        </div>
+        <div class="team-list" id="list-team1"></div>
+      </div>
+
+      <!-- Team 2 -->
+      <div class="team-col" data-drop-target="team2">
+        <div class="team-col-header">
+          <div class="team-title-row">
+            <h3 id="title-team2">Team 2</h3>
+            <div style="display: flex; align-items: center; gap: 0.35rem;">
+              <button type="button" class="mini-btn" onclick="toggleRename('team2')">Edit Name</button>
+              <span class="team-count-pill" id="pill-team2">0</span>
+            </div>
+          </div>
+          <div class="rename-row" id="rename-team2" style="display: none;">
+            <input type="text" id="input-team2" maxlength="50" />
+            <button type="button" class="mini-btn" onclick="saveRename('team2')">Save</button>
+            <button type="button" class="mini-btn" onclick="toggleRename('team2', false)">Cancel</button>
+          </div>
+        </div>
+        <div class="team-list" id="list-team2"></div>
+      </div>
+
+      <!-- Team 3 -->
+      <div class="team-col" data-drop-target="team3">
+        <div class="team-col-header">
+          <div class="team-title-row">
+            <h3 id="title-team3">Team 3</h3>
+            <div style="display: flex; align-items: center; gap: 0.35rem;">
+              <button type="button" class="mini-btn" onclick="toggleRename('team3')">Edit Name</button>
+              <span class="team-count-pill" id="pill-team3">0</span>
+            </div>
+          </div>
+          <div class="rename-row" id="rename-team3" style="display: none;">
+            <input type="text" id="input-team3" maxlength="50" />
+            <button type="button" class="mini-btn" onclick="saveRename('team3')">Save</button>
+            <button type="button" class="mini-btn" onclick="toggleRename('team3', false)">Cancel</button>
+          </div>
+        </div>
+        <div class="team-list" id="list-team3"></div>
+      </div>
+    </section>
+
+    <!-- Allocation History & Audit Log -->
+    <section class="logs-grid">
+      <div class="card" style="padding: 1.25rem;">
+        <div class="card-header" style="margin-bottom: 0.9rem; padding-bottom: 0.6rem;">
+          <h2 style="font-size: 1.1rem;">Allocation History</h2>
+          <p>Finalizations, transfers, and reallocations with date, time &amp; Admin ID.</p>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Date &amp; Time</th>
+                <th>Admin ID</th>
+                <th>Action</th>
+                <th>Summary</th>
+              </tr>
+            </thead>
+            <tbody id="historyBody">
+              <tr><td colspan="4" class="empty-state">No allocation history yet.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card" style="padding: 1.25rem;">
+        <div class="card-header" style="margin-bottom: 0.9rem; padding-bottom: 0.6rem;">
+          <h2 style="font-size: 1.1rem;">Modification Audit Log</h2>
+          <p>Complete log of every draft save, team rename, transfer, and reallocation.</p>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Date &amp; Time</th>
+                <th>Admin ID</th>
+                <th>Action</th>
+                <th>Details</th>
+              </tr>
+            </thead>
+            <tbody id="auditBody">
+              <tr><td colspan="4" class="empty-state">No modifications logged yet.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Finalize Confirmation Modal -->
+  <div class="modal" id="confirmModal">
+    <div class="modal-content" style="max-width: 460px; text-align: left; padding: 1.5rem;">
+      <h3 style="font-size: 1.15rem; margin-bottom: 0.5rem;">Confirm Finalize Team Allocation</h3>
+      <p style="font-size: 0.9rem; color: var(--text-muted); margin-bottom: 1rem;" id="confirmSummaryText"></p>
+      <div style="display: flex; justify-content: flex-end; gap: 0.6rem;">
+        <button type="button" class="btn btn-secondary" id="cancelFinalizeBtn">Cancel</button>
+        <button type="button" class="btn btn-primary" id="confirmFinalizeBtn">Confirm &amp; Finalize</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let state = null;
+    let selectedPoolIds = new Set();
+    let dragPayload = null;
+
+    const alertBox = document.getElementById('alertBox');
+    const poolSearch = document.getElementById('poolSearch');
+    const poolRoleFilter = document.getElementById('poolRoleFilter');
+    const selectAllUnassigned = document.getElementById('selectAllUnassigned');
+    const confirmModal = document.getElementById('confirmModal');
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function showAlert(type, msg) {
+      alertBox.className = `alert show alert-${type}`;
+      alertBox.textContent = msg;
+      alertBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
+    function clearAlert() {
+      alertBox.className = 'alert';
+      alertBox.textContent = '';
+    }
+
+    function getPlayerById(id) {
+      for (const p of state.unassignedPlayers) {
+        if (p.id === id) return p;
+      }
+      for (const t of state.teams) {
+        for (const p of t.players) {
+          if (p.id === id) return p;
+        }
+      }
+      return null;
+    }
+
+    function findPlayerLocation(playerId) {
+      if (state.unassignedPlayers.some((p) => p.id === playerId)) return 'unassigned';
+      for (const t of state.teams) {
+        if (t.playerIds.includes(playerId)) return t.id;
+      }
+      return null;
+    }
+
+    function movePlayerLocally(playerId, targetLocation) {
+      const fromLocation = findPlayerLocation(playerId);
+      if (!fromLocation || fromLocation === targetLocation) return;
+
+      const player = getPlayerById(playerId);
+      if (!player) return;
+
+      if (fromLocation === 'unassigned') {
+        state.unassignedPlayers = state.unassignedPlayers.filter((p) => p.id !== playerId);
+      } else {
+        const fromTeam = state.teams.find((t) => t.id === fromLocation);
+        if (fromTeam) {
+          fromTeam.playerIds = fromTeam.playerIds.filter((id) => id !== playerId);
+          fromTeam.players = fromTeam.players.filter((p) => p.id !== playerId);
+          fromTeam.count = fromTeam.playerIds.length;
+        }
+      }
+
+      if (targetLocation === 'unassigned') {
+        state.unassignedPlayers.unshift(player);
+      } else {
+        const toTeam = state.teams.find((t) => t.id === targetLocation);
+        if (toTeam && !toTeam.playerIds.includes(playerId)) {
+          toTeam.playerIds.push(playerId);
+          toTeam.players.push(player);
+          toTeam.count = toTeam.playerIds.length;
+        }
+      }
+
+      selectedPoolIds.delete(playerId);
+      state.unassignedCount = state.unassignedPlayers.length;
+      state.allocatedCount = state.totalPlayers - state.unassignedCount;
+      render();
+    }
+
+    function render() {
+      if (!state) return;
+      const isFinalized = state.status === 'finalized';
+
+      const statusBadge = document.getElementById('statusBadge');
+      statusBadge.textContent = isFinalized ? 'Finalized' : 'Draft';
+      statusBadge.className = `status-badge ${isFinalized ? 'status-finalized' : 'status-draft'}`;
+      document.getElementById('statusSub').textContent = isFinalized
+        ? `Finalized by ${state.finalizedBy || 'admin'}`
+        : 'Editable draft (save or finalize)';
+
+      document.getElementById('kpiUnassigned').textContent = state.unassignedCount;
+      document.getElementById('kpiUnassigned').style.color = state.unassignedCount === 0 ? 'var(--primary)' : 'var(--accent)';
+      document.getElementById('kpiTotalSub').textContent = `Out of ${state.totalPlayers} registered`;
+      document.getElementById('unassignedPill').textContent = state.unassignedCount;
+
+      document.getElementById('saveDraftBtn').style.display = isFinalized ? 'none' : 'inline-flex';
+      document.getElementById('finalizeBtn').style.display = isFinalized ? 'none' : 'inline-flex';
+      document.getElementById('reallocateUnlockBtn').style.display = isFinalized ? 'inline-flex' : 'none';
+      document.getElementById('reallocateClearBtn').style.display = isFinalized ? 'inline-flex' : 'none';
+      document.getElementById('bulkAssignBar').style.display = isFinalized ? 'none' : 'flex';
+
+      document.getElementById('modeHint').textContent = isFinalized
+        ? 'Allocation is finalized. Use Transfer dropdown or drag players between teams, or click Unlock / Clear to reallocate all.'
+        : 'Select checkboxes or drag-and-drop players into Team 1, Team 2, and Team 3. Click Edit Name to rename teams.';
+
+      // Render Unassigned Pool
+      const q = poolSearch.value.trim().toLowerCase();
+      const rf = poolRoleFilter.value;
+      const filteredPool = state.unassignedPlayers.filter((p) => {
+        if (rf && p.role !== rf) return false;
+        if (q && !`${p.playerName} ${p.branchName} ${p.role}`.toLowerCase().includes(q)) return false;
+        return true;
+      });
+
+      const unassignedEl = document.getElementById('unassignedList');
+      if (filteredPool.length === 0) {
+        unassignedEl.innerHTML = `<div class="empty-state" style="padding: 1.5rem 0.5rem; font-size: 0.85rem;">${
+          state.unassignedCount === 0 ? 'All players allocated!' : 'No unassigned players match filter.'
+        }</div>`;
+      } else {
+        unassignedEl.innerHTML = filteredPool
+          .map(
+            (p) => `
+          <div class="player-tile" draggable="${!isFinalized}" data-player-id="${escapeHtml(p.id)}" data-from="unassigned">
+            ${
+              !isFinalized
+                ? `<input type="checkbox" class="pool-check" data-id="${escapeHtml(p.id)}" ${
+                    selectedPoolIds.has(p.id) ? 'checked' : ''
+                  } />`
+                : ''
+            }
+            <img src="${escapeHtml(p.photoUrl)}" alt="${escapeHtml(p.playerName)}" />
+            <div class="player-tile-info">
+              <div class="player-tile-name">${escapeHtml(p.playerName)}</div>
+              <div class="player-tile-meta">${escapeHtml(p.role)} &bull; ${escapeHtml(p.branchName)}</div>
+            </div>
+          </div>`
+          )
+          .join('');
+      }
+
+      // Render 3 Teams
+      state.teams.forEach((team, idx) => {
+        const num = idx + 1;
+        document.getElementById(`kpiTeam${num}Label`).textContent = team.name;
+        document.getElementById(`kpiTeam${num}Count`).textContent = team.players.length;
+        document.getElementById(`title-${team.id}`).textContent = team.name;
+        document.getElementById(`pill-${team.id}`).textContent = team.players.length;
+        document.getElementById(`assignBtn${num}`).textContent = `+ ${team.name}`;
+
+        const listEl = document.getElementById(`list-${team.id}`);
+        if (team.players.length === 0) {
+          listEl.innerHTML = `<div class="empty-state" style="padding: 1.5rem 0.5rem; font-size: 0.85rem;">Drop players here</div>`;
+        } else {
+          const otherTeams = state.teams.filter((ot) => ot.id !== team.id);
+          listEl.innerHTML = team.players
+            .map(
+              (p) => `
+            <div class="player-tile" draggable="true" data-player-id="${escapeHtml(p.id)}" data-from="${escapeHtml(team.id)}">
+              <img src="${escapeHtml(p.photoUrl)}" alt="${escapeHtml(p.playerName)}" />
+              <div class="player-tile-info">
+                <div class="player-tile-name">${escapeHtml(p.playerName)}</div>
+                <div class="player-tile-meta">${escapeHtml(p.role)} &bull; ${escapeHtml(p.branchName)}</div>
+              </div>
+              <div class="tile-actions">
+                <select class="mini-select" onchange="handleMoveSelect('${escapeHtml(p.id)}', '${escapeHtml(team.id)}', this)">
+                  <option value="">${isFinalized ? 'Transfer...' : 'Move...'}</option>
+                  ${otherTeams.map((ot) => `<option value="${escapeHtml(ot.id)}">→ ${escapeHtml(ot.name)}</option>`).join('')}
+                  ${!isFinalized ? '<option value="unassigned">← Unassign</option>' : ''}
+                </select>
+              </div>
+            </div>`
+            )
+            .join('');
+        }
+      });
+
+      // Render History & Audit
+      const historyBody = document.getElementById('historyBody');
+      historyBody.innerHTML =
+        state.history.length === 0
+          ? '<tr><td colspan="4" class="empty-state">No allocation history yet.</td></tr>'
+          : state.history
+              .map(
+                (h) => `
+            <tr>
+              <td style="white-space: nowrap;">${escapeHtml(h.date)}<br><span class="hint">${escapeHtml(h.time)}</span></td>
+              <td><strong>${escapeHtml(h.adminId)}</strong></td>
+              <td><span class="badge badge-role">${escapeHtml(h.action)}</span></td>
+              <td>${escapeHtml(h.summary)}</td>
+            </tr>`
+              )
+              .join('');
+
+      const auditBody = document.getElementById('auditBody');
+      auditBody.innerHTML =
+        state.auditLog.length === 0
+          ? '<tr><td colspan="4" class="empty-state">No modifications logged yet.</td></tr>'
+          : state.auditLog
+              .map(
+                (a) => `
+            <tr>
+              <td style="white-space: nowrap;">${escapeHtml(a.date)}<br><span class="hint">${escapeHtml(a.time)}</span></td>
+              <td><strong>${escapeHtml(a.adminId)}</strong></td>
+              <td><span class="badge badge-jersey">${escapeHtml(a.action)}</span></td>
+              <td>${escapeHtml(a.details)}</td>
+            </tr>`
+              )
+              .join('');
+
+      wireInteractiveHandlers();
+    }
+
+    function wireInteractiveHandlers() {
+      document.querySelectorAll('.pool-check').forEach((cb) => {
+        cb.addEventListener('change', () => {
+          const id = cb.dataset.id;
+          if (cb.checked) selectedPoolIds.add(id);
+          else selectedPoolIds.delete(id);
+        });
+      });
+
+      document.querySelectorAll('.player-tile[draggable="true"]').forEach((tile) => {
+        tile.addEventListener('dragstart', (e) => {
+          dragPayload = { playerId: tile.dataset.playerId, from: tile.dataset.from };
+          tile.classList.add('dragging');
+          e.dataTransfer.effectAllowed = 'move';
+        });
+        tile.addEventListener('dragend', () => {
+          tile.classList.remove('dragging');
+          dragPayload = null;
+          document.querySelectorAll('.team-col').forEach((c) => c.classList.remove('drag-over'));
+        });
+      });
+    }
+
+    document.querySelectorAll('.team-col').forEach((col) => {
+      col.addEventListener('dragover', (e) => {
+        if (!dragPayload) return;
+        const target = col.dataset.dropTarget;
+        if (state.status === 'finalized' && target === 'unassigned') return;
+        e.preventDefault();
+        col.classList.add('drag-over');
+      });
+      col.addEventListener('dragleave', () => col.classList.remove('drag-over'));
+      col.addEventListener('drop', async (e) => {
+        e.preventDefault();
+        col.classList.remove('drag-over');
+        if (!dragPayload) return;
+        const target = col.dataset.dropTarget;
+        if (dragPayload.from === target) return;
+
+        if (state.status === 'finalized') {
+          if (target === 'unassigned' || dragPayload.from === 'unassigned') return;
+          await transferPlayerApi(dragPayload.playerId, dragPayload.from, target);
+        } else {
+          movePlayerLocally(dragPayload.playerId, target);
+        }
+      });
+    });
+
+    window.handleMoveSelect = async (playerId, fromTeamId, selectEl) => {
+      const target = selectEl.value;
+      selectEl.value = '';
+      if (!target) return;
+      if (state.status === 'finalized') {
+        if (target === 'unassigned') return;
+        await transferPlayerApi(playerId, fromTeamId, target);
+      } else {
+        movePlayerLocally(playerId, target);
+      }
+    };
+
+    async function transferPlayerApi(playerId, fromTeamId, toTeamId) {
+      clearAlert();
+      const res = await fetch('/api/teams/transfer', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ playerId, fromTeamId, toTeamId })
+      });
+      if (res.status === 401) return (window.location.href = '/login');
+      const data = await res.json();
+      if (!res.ok) return showAlert('error', data.error || 'Transfer failed.');
+      state = data;
+      render();
+      showAlert('success', 'Player transferred and logged in audit history.');
+    }
+
+    window.toggleRename = (teamId, open) => {
+      const row = document.getElementById(`rename-${teamId}`);
+      const show = open !== undefined ? open : row.style.display === 'none';
+      if (show) {
+        const team = state.teams.find((t) => t.id === teamId);
+        document.getElementById(`input-${teamId}`).value = team ? team.name : '';
+        row.style.display = 'flex';
+      } else {
+        row.style.display = 'none';
+      }
+    };
+
+    window.saveRename = async (teamId) => {
+      clearAlert();
+      const name = document.getElementById(`input-${teamId}`).value.trim();
+      if (!name) return showAlert('error', 'Team name cannot be empty.');
+      const res = await fetch('/api/teams/rename', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ teamId, name })
+      });
+      if (res.status === 401) return (window.location.href = '/login');
+      const data = await res.json();
+      if (!res.ok) return showAlert('error', data.error || 'Failed to rename team.');
+      state = data;
+      toggleRename(teamId, false);
+      render();
+      showAlert('success', `Team renamed to "${name}".`);
+    };
+
+    document.querySelectorAll('[data-assign-team]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (state.status === 'finalized') return;
+        const targetTeam = btn.dataset.assignTeam;
+        if (selectedPoolIds.size === 0) {
+          showAlert('error', 'Select at least one unassigned player checkbox first.');
+          return;
+        }
+        clearAlert();
+        for (const pid of [...selectedPoolIds]) {
+          movePlayerLocally(pid, targetTeam);
+        }
+        selectAllUnassigned.checked = false;
+      });
+    });
+
+    selectAllUnassigned.addEventListener('change', () => {
+      document.querySelectorAll('.pool-check').forEach((cb) => {
+        cb.checked = selectAllUnassigned.checked;
+        if (cb.checked) selectedPoolIds.add(cb.dataset.id);
+        else selectedPoolIds.delete(cb.dataset.id);
+      });
+    });
+
+    document.getElementById('saveDraftBtn').addEventListener('click', async () => {
+      clearAlert();
+      const payload = {
+        teams: state.teams.map((t) => ({ id: t.id, name: t.name, playerIds: t.playerIds }))
+      };
+      const res = await fetch('/api/teams/draft', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      if (res.status === 401) return (window.location.href = '/login');
+      const data = await res.json();
+      if (!res.ok) return showAlert('error', data.error || 'Failed to save draft.');
+      state = data;
+      render();
+      showAlert('success', 'Draft saved successfully.');
+    });
+
+    document.getElementById('finalizeBtn').addEventListener('click', () => {
+      clearAlert();
+      if (state.totalPlayers === 0) {
+        return showAlert('error', 'No registered players available to finalize.');
+      }
+      if (state.unassignedCount > 0) {
+        return showAlert(
+          'error',
+          `All registered players must be assigned before finalizing (${state.unassignedCount} unassigned remaining).`
+        );
+      }
+      const summary = state.teams.map((t) => `${t.name}: ${t.players.length} players`).join(' | ');
+      document.getElementById('confirmSummaryText').textContent =
+        `Are you sure you want to finalize team allocation? (${summary}). Once finalized, teams are locked and saved to the database.`;
+      confirmModal.classList.add('open');
+    });
+
+    document.getElementById('cancelFinalizeBtn').addEventListener('click', () => {
+      confirmModal.classList.remove('open');
+    });
+
+    document.getElementById('confirmFinalizeBtn').addEventListener('click', async () => {
+      confirmModal.classList.remove('open');
+      clearAlert();
+      const payload = {
+        teams: state.teams.map((t) => ({ id: t.id, name: t.name, playerIds: t.playerIds }))
+      };
+      const res = await fetch('/api/teams/finalize', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      if (res.status === 401) return (window.location.href = '/login');
+      const data = await res.json();
+      if (!res.ok) return showAlert('error', data.error || 'Failed to finalize allocation.');
+      state = data;
+      render();
+      showAlert('success', 'Team allocation finalized and recorded in allocation history!');
+    });
+
+    document.getElementById('reallocateUnlockBtn').addEventListener('click', async () => {
+      if (!confirm('Unlock finalized teams back to Draft so you can redistribute players?')) return;
+      await callReallocate('unlock');
+    });
+
+    document.getElementById('reallocateClearBtn').addEventListener('click', async () => {
+      if (!confirm('Clear all 3 team assignments and move all players back to Unassigned?')) return;
+      await callReallocate('clear');
+    });
+
+    async function callReallocate(mode) {
+      clearAlert();
+      const res = await fetch('/api/teams/reallocate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mode })
+      });
+      if (res.status === 401) return (window.location.href = '/login');
+      const data = await res.json();
+      if (!res.ok) return showAlert('error', data.error || 'Reallocation failed.');
+      state = data;
+      selectedPoolIds.clear();
+      render();
+      showAlert('success', mode === 'clear' ? 'All teams cleared for fresh reallocation.' : 'Allocation unlocked to Draft.');
+    }
+
+    document.getElementById('logoutBtn').addEventListener('click', async () => {
+      await fetch('/api/logout', { method: 'POST' });
+      window.location.href = '/login';
+    });
+
+    poolSearch.addEventListener('input', render);
+    poolRoleFilter.addEventListener('change', render);
+
+    async function loadTeams() {
+      const res = await fetch('/api/teams');
+      if (res.status === 401) {
+        window.location.href = '/login';
+        return;
+      }
+      state = await res.json();
+      render();
+    }
+
+    loadTeams();
+  </script>
+</body>
+</html>
