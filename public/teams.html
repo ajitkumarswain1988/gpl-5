@@ -202,6 +202,7 @@
         <a href="/" class="nav-link">GPL-5 Registration Form</a>
         <a href="/admin" class="nav-link">Admin Dashboard &amp; Report</a>
         <a href="/teams" class="nav-link active">Team Allocation</a>
+        <a href="/audit" class="nav-link">Audit Log</a>
         <button type="button" class="nav-link" id="logoutBtn" style="border: none; cursor: pointer;">Logout</button>
       </nav>
     </div>
@@ -343,53 +344,6 @@
           </div>
         </div>
         <div class="team-list" id="list-team3"></div>
-      </div>
-    </section>
-
-    <!-- Allocation History & Audit Log -->
-    <section class="logs-grid">
-      <div class="card" style="padding: 1.25rem;">
-        <div class="card-header" style="margin-bottom: 0.9rem; padding-bottom: 0.6rem;">
-          <h2 style="font-size: 1.1rem;">Allocation History</h2>
-          <p>Finalizations, transfers, and reallocations with date, time &amp; Admin ID.</p>
-        </div>
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Date &amp; Time</th>
-                <th>Admin ID</th>
-                <th>Action</th>
-                <th>Summary</th>
-              </tr>
-            </thead>
-            <tbody id="historyBody">
-              <tr><td colspan="4" class="empty-state">No allocation history yet.</td></tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      <div class="card" style="padding: 1.25rem;">
-        <div class="card-header" style="margin-bottom: 0.9rem; padding-bottom: 0.6rem;">
-          <h2 style="font-size: 1.1rem;">Modification Audit Log</h2>
-          <p>Complete log of every draft save, team rename, transfer, and reallocation.</p>
-        </div>
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Date &amp; Time</th>
-                <th>Admin ID</th>
-                <th>Action</th>
-                <th>Details</th>
-              </tr>
-            </thead>
-            <tbody id="auditBody">
-              <tr><td colspan="4" class="empty-state">No modifications logged yet.</td></tr>
-            </tbody>
-          </table>
-        </div>
       </div>
     </section>
   </main>
@@ -588,39 +542,6 @@
             .join('');
         }
       });
-
-      // Render History & Audit
-      const historyBody = document.getElementById('historyBody');
-      historyBody.innerHTML =
-        state.history.length === 0
-          ? '<tr><td colspan="4" class="empty-state">No allocation history yet.</td></tr>'
-          : state.history
-              .map(
-                (h) => `
-            <tr>
-              <td style="white-space: nowrap;">${escapeHtml(h.date)}<br><span class="hint">${escapeHtml(h.time)}</span></td>
-              <td><strong>${escapeHtml(h.adminId)}</strong></td>
-              <td><span class="badge badge-role">${escapeHtml(h.action)}</span></td>
-              <td>${escapeHtml(h.summary)}</td>
-            </tr>`
-              )
-              .join('');
-
-      const auditBody = document.getElementById('auditBody');
-      auditBody.innerHTML =
-        state.auditLog.length === 0
-          ? '<tr><td colspan="4" class="empty-state">No modifications logged yet.</td></tr>'
-          : state.auditLog
-              .map(
-                (a) => `
-            <tr>
-              <td style="white-space: nowrap;">${escapeHtml(a.date)}<br><span class="hint">${escapeHtml(a.time)}</span></td>
-              <td><strong>${escapeHtml(a.adminId)}</strong></td>
-              <td><span class="badge badge-jersey">${escapeHtml(a.action)}</span></td>
-              <td>${escapeHtml(a.details)}</td>
-            </tr>`
-              )
-              .join('');
 
       wireInteractiveHandlers();
     }

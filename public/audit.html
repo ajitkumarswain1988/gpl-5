@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GPL-5 Audit Log (Admin Only)</title>
+  <link rel="stylesheet" href="/styles.css" />
+  <style>
+    .logs-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1.25rem;
+    }
+    @media (max-width: 960px) {
+      .logs-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-icon">
+          <img src="/images/gpl5-logo.png" alt="GPL-5 Logo" />
+        </div>
+        <div>
+          <h1>GPL-5 Audit Log</h1>
+          <p>5th GU Premier League 2027 &mdash; Allocation History &amp; Modification Audit Trail</p>
+        </div>
+      </div>
+      <nav class="nav-links">
+        <a href="/" class="nav-link">GPL-5 Registration Form</a>
+        <a href="/admin" class="nav-link">Admin Dashboard &amp; Report</a>
+        <a href="/teams" class="nav-link">Team Allocation</a>
+        <a href="/audit" class="nav-link active">Audit Log</a>
+        <button type="button" class="nav-link" id="logoutBtn" style="border: none; cursor: pointer;">Logout</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container-wide">
+    <!-- Filter & Toolbar -->
+    <section class="card" style="padding: 1.25rem 1.5rem; margin-bottom: 1.5rem;">
+      <div class="toolbar" style="margin-bottom: 0;">
+        <div class="filters">
+          <input type="text" id="logSearch" placeholder="Search admin ID, action, or details..." style="min-width: 240px;" />
+          <select id="actionFilter">
+            <option value="">All Actions</option>
+            <option value="SAVE_DRAFT">SAVE_DRAFT</option>
+            <option value="FINALIZE_ALLOCATION">FINALIZE_ALLOCATION</option>
+            <option value="FINALIZED">FINALIZED</option>
+            <option value="RENAME_TEAM">RENAME_TEAM</option>
+            <option value="TRANSFER_PLAYER">TRANSFER_PLAYER</option>
+            <option value="TRANSFER">TRANSFER</option>
+            <option value="REALLOCATE_ALL">REALLOCATE_ALL</option>
+            <option value="REALLOCATE">REALLOCATE</option>
+            <option value="PLAYER_REMOVED_FROM_ROSTER">PLAYER_REMOVED_FROM_ROSTER</option>
+          </select>
+        </div>
+        <div class="toolbar-actions">
+          <button type="button" class="btn btn-secondary" id="refreshBtn">Refresh</button>
+          <button type="button" class="btn btn-primary" id="printBtn">Print / PDF Log</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Allocation History & Modification Audit Log -->
+    <section class="logs-grid">
+      <div class="card" style="padding: 1.25rem;">
+        <div class="card-header" style="margin-bottom: 0.9rem; padding-bottom: 0.6rem;">
+          <h2 style="font-size: 1.15rem;">Allocation History</h2>
+          <p>Finalizations, transfers, and reallocations with date, time &amp; Admin ID.</p>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Date &amp; Time</th>
+                <th>Admin ID</th>
+                <th>Action</th>
+                <th>Summary</th>
+              </tr>
+            </thead>
+            <tbody id="historyBody">
+              <tr><td colspan="4" class="empty-state">Loading allocation history...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card" style="padding: 1.25rem;">
+        <div class="card-header" style="margin-bottom: 0.9rem; padding-bottom: 0.6rem;">
+          <h2 style="font-size: 1.15rem;">Modification Audit Log</h2>
+          <p>Complete log of every draft save, team rename, transfer, and reallocation.</p>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Date &amp; Time</th>
+                <th>Admin ID</th>
+                <th>Action</th>
+                <th>Details</th>
+              </tr>
+            </thead>
+            <tbody id="auditBody">
+              <tr><td colspan="4" class="empty-state">Loading audit log...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    let logData = { history: [], auditLog: [] };
+    const logSearch = document.getElementById('logSearch');
+    const actionFilter = document.getElementById('actionFilter');
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function matchesFilter(entry, textField) {
+      const q = logSearch.value.trim().toLowerCase();
+      const act = actionFilter.value;
+      if (act && entry.action !== act) return false;
+      if (q) {
+        const hay = `${entry.date} ${entry.time} ${entry.adminId} ${entry.action} ${entry[textField] || ''}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    }
+
+    function render() {
+      const historyRows = (logData.history || []).filter((h) => matchesFilter(h, 'summary'));
+      const auditRows = (logData.auditLog || []).filter((a) => matchesFilter(a, 'details'));
+
+      const historyBody = document.getElementById('historyBody');
+      historyBody.innerHTML =
+        historyRows.length === 0
+          ? '<tr><td colspan="4" class="empty-state">No allocation history entries found.</td></tr>'
+          : historyRows
+              .map(
+                (h) => `
+            <tr>
+              <td style="white-space: nowrap;">${escapeHtml(h.date)}<br><span class="hint">${escapeHtml(h.time)}</span></td>
+              <td><strong>${escapeHtml(h.adminId)}</strong></td>
+              <td><span class="badge badge-role">${escapeHtml(h.action)}</span></td>
+              <td>${escapeHtml(h.summary)}</td>
+            </tr>`
+              )
+              .join('');
+
+      const auditBody = document.getElementById('auditBody');
+      auditBody.innerHTML =
+        auditRows.length === 0
+          ? '<tr><td colspan="4" class="empty-state">No audit log entries found.</td></tr>'
+          : auditRows
+              .map(
+                (a) => `
+            <tr>
+              <td style="white-space: nowrap;">${escapeHtml(a.date)}<br><span class="hint">${escapeHtml(a.time)}</span></td>
+              <td><strong>${escapeHtml(a.adminId)}</strong></td>
+              <td><span class="badge badge-jersey">${escapeHtml(a.action)}</span></td>
+              <td>${escapeHtml(a.details)}</td>
+            </tr>`
+              )
+              .join('');
+    }
+
+    async function loadLogs() {
+      const res = await fetch('/api/teams');
+      if (res.status === 401) {
+        window.location.href = '/login';
+        return;
+      }
+      const data = await res.json();
+      logData = { history: data.history || [], auditLog: data.auditLog || [] };
+      render();
+    }
+
+    logSearch.addEventListener('input', render);
+    actionFilter.addEventListener('change', render);
+    document.getElementById('refreshBtn').addEventListener('click', loadLogs);
+    document.getElementById('printBtn').addEventListener('click', () => window.print());
+    document.getElementById('logoutBtn').addEventListener('click', async () => {
+      await fetch('/api/logout', { method: 'POST' });
+      window.location.href = '/login';
+    });
+
+    loadLogs();
+  </script>
+</body>
+</html>

@@ -847,6 +847,14 @@ app.get(['/teams', '/teams.html'], (req, res) => {
   return res.sendFile(path.join(PUBLIC_DIR, 'teams.html'));
 });
 
+app.get(['/audit', '/audit.html'], (req, res) => {
+  const session = getSession(req);
+  if (!session || session.role !== 'admin') {
+    return res.redirect('/login');
+  }
+  return res.sendFile(path.join(PUBLIC_DIR, 'audit.html'));
+});
+
 app.get(['/login', '/login.html'], (req, res) => {
   if (getSession(req)) {
     return res.redirect('/admin');
