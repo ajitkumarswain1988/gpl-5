@@ -191,6 +191,64 @@
     .summary-row:last-child {
       border-bottom: none;
     }
+    .event-banner {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 1rem;
+      align-items: center;
+      background: linear-gradient(135deg, #ecfdf5 0%, #fef3c7 100%);
+      border: 1px solid #a7f3d0;
+      border-radius: 12px;
+      padding: 1rem 1.25rem;
+      margin-bottom: 1.25rem;
+    }
+    @media (max-width: 720px) {
+      .event-banner {
+        grid-template-columns: 1fr;
+      }
+    }
+    .event-details-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.3rem;
+      font-size: 0.9rem;
+      color: #0f172a;
+    }
+    .countdown-box {
+      background: #064e3b;
+      color: #fff;
+      border-radius: 10px;
+      padding: 0.75rem 1rem;
+      text-align: center;
+      min-width: 245px;
+    }
+    .countdown-label {
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      opacity: 0.85;
+      margin-bottom: 0.35rem;
+    }
+    .countdown-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 0.4rem;
+    }
+    .cd-cell {
+      background: rgba(255, 255, 255, 0.14);
+      border-radius: 7px;
+      padding: 0.35rem 0.25rem;
+    }
+    .cd-num {
+      font-size: 1.15rem;
+      font-weight: 800;
+      line-height: 1.1;
+    }
+    .cd-unit {
+      font-size: 0.65rem;
+      opacity: 0.85;
+      text-transform: uppercase;
+    }
   </style>
 </head>
 <body>
@@ -212,6 +270,25 @@
 
   <main class="container">
     <div class="card">
+      <!-- Event Venue & Live Countdown -->
+      <div class="event-banner">
+        <div class="event-details-list">
+          <div><strong>Event:</strong> G U Annual Sports Meet cum Picnic</div>
+          <div><strong>Date:</strong> 27th December 2026 (Sunday) &bull; <strong>Reporting Time:</strong> 10:00 AM</div>
+          <div><strong>Venue:</strong> Gada Naharakanta, Durga Puja Ground, Bhubaneswar</div>
+          <div><strong>Registration Deadline:</strong> 21-12-2026 (Monday &ndash; 9:00 AM)</div>
+        </div>
+        <div class="countdown-box" id="countdownBox">
+          <div class="countdown-label" id="countdownLabel">Registration Closes In</div>
+          <div class="countdown-grid" id="countdownGrid">
+            <div class="cd-cell"><div class="cd-num" id="cdDays">--</div><div class="cd-unit">Days</div></div>
+            <div class="cd-cell"><div class="cd-num" id="cdHours">--</div><div class="cd-unit">Hrs</div></div>
+            <div class="cd-cell"><div class="cd-num" id="cdMins">--</div><div class="cd-unit">Min</div></div>
+            <div class="cd-cell"><div class="cd-num" id="cdSecs">--</div><div class="cd-unit">Sec</div></div>
+          </div>
+        </div>
+      </div>
+
       <div id="alertBox" class="alert"></div>
 
       <!-- Registration Form View -->
@@ -250,6 +327,7 @@
                 <option value="XL">XL</option>
                 <option value="XXL">XXL</option>
                 <option value="XXXL">XXXL</option>
+                <option value="4XL">4XL</option>
               </select>
             </div>
 
@@ -430,6 +508,32 @@
       formView.style.display = 'block';
       clearAlert();
     });
+
+    // Live countdown to 21-12-2026 09:00:00 IST (+05:30)
+    const DEADLINE_MS = new Date('2026-12-21T09:00:00+05:30').getTime();
+    function updateCountdown() {
+      const diff = DEADLINE_MS - Date.now();
+      if (diff <= 0) {
+        document.getElementById('countdownLabel').textContent = 'Registration Closed';
+        document.getElementById('cdDays').textContent = '00';
+        document.getElementById('cdHours').textContent = '00';
+        document.getElementById('cdMins').textContent = '00';
+        document.getElementById('cdSecs').textContent = '00';
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Registration Closed';
+        return;
+      }
+      const days = Math.floor(diff / 86400000);
+      const hours = Math.floor((diff % 86400000) / 3600000);
+      const mins = Math.floor((diff % 3600000) / 60000);
+      const secs = Math.floor((diff % 60000) / 1000);
+      document.getElementById('cdDays').textContent = String(days).padStart(2, '0');
+      document.getElementById('cdHours').textContent = String(hours).padStart(2, '0');
+      document.getElementById('cdMins').textContent = String(mins).padStart(2, '0');
+      document.getElementById('cdSecs').textContent = String(secs).padStart(2, '0');
+    }
+    updateCountdown();
+    setInterval(updateCountdown, 1000);
   </script>
 </body>
 </html>
