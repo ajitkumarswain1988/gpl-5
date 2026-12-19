@@ -275,7 +275,7 @@
         <div class="event-details-list">
           <div><strong>Date:</strong> 27th December 2026 (Sunday) &bull; <strong>Reporting Time:</strong> 10:00 AM</div>
           <div><strong>Venue:</strong> Gada Naharakanta, Durga Puja Ground, Bhubaneswar</div>
-          <div><strong>Registration Deadline:</strong> 21-12-2026 (Monday &ndash; 9:00 AM)</div>
+          <div><strong>Registration Deadline:</strong> 21-12-2026 (Monday &ndash; 8:00 PM)</div>
         </div>
         <div class="countdown-box" id="countdownBox">
           <div class="countdown-label" id="countdownLabel">Registration Closes In</div>
@@ -508,8 +508,8 @@
       clearAlert();
     });
 
-    // Live countdown to 21-12-2026 09:00:00 IST (+05:30)
-    const DEADLINE_MS = new Date('2026-12-21T09:00:00+05:30').getTime();
+    // Live countdown to 21-12-2026 20:00:00 IST (+05:30)
+    const DEADLINE_MS = new Date('2026-12-21T20:00:00+05:30').getTime();
     function updateCountdown() {
       const diff = DEADLINE_MS - Date.now();
       if (diff <= 0) {

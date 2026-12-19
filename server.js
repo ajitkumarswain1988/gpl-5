@@ -50,7 +50,7 @@ const SPORTS_MEET_BACKUP_FILE = path.join(DATA_DIR, 'sports-meet.backup.json');
 const SPORTS_MEET_JERSEYS = ['XS', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL', '4XL'];
 const SPORTS_MEET_FOODS = ['Vegetarian', 'Non-Vegetarian'];
 const SPORTS_MEET_CATEGORIES = ['Skipping Rope', 'Badminton', 'Lemon & Spoon Race', 'Musical Chair'];
-const SPORTS_MEET_DEADLINE_MS = new Date('2026-12-21T09:00:00+05:30').getTime();
+const SPORTS_MEET_DEADLINE_MS = new Date('2026-12-21T20:00:00+05:30').getTime();
 
 const VALID_ROLES = [
   'Batting',
@@ -875,7 +875,7 @@ app.get('/api/report/csv', requireAdminApi, (req, res) => {
 app.post('/api/sports-meet/register', (req, res) => {
   if (Date.now() > SPORTS_MEET_DEADLINE_MS) {
     return res.status(403).json({
-      error: 'Registration closed on 21-12-2026 (Monday - 9:00 AM).'
+      error: 'Registration closed on 21-12-2026 (Monday - 8:00 PM).'
     });
   }
   const body = req.body || {};
