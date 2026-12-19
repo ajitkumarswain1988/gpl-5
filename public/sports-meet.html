@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>G U Annual Sports Meet cum Picnic — Player Registration</title>
+  <link rel="stylesheet" href="/styles.css" />
+  <style>
+    .sports-hero {
+      background: linear-gradient(135deg, #0f766e 0%, #059669 50%, #d97706 100%);
+      color: #fff;
+      padding: 1.5rem;
+      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.12);
+    }
+    .sports-hero-inner {
+      max-width: 920px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+    .sports-hero-title {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+    }
+    .sports-emblem {
+      width: 60px;
+      height: 60px;
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.18);
+      display: grid;
+      place-items: center;
+      font-size: 1.85rem;
+      flex-shrink: 0;
+      backdrop-filter: blur(4px);
+    }
+    .sports-hero h1 {
+      font-size: 1.45rem;
+      font-weight: 800;
+      line-height: 1.25;
+    }
+    .sports-hero p {
+      font-size: 0.9rem;
+      opacity: 0.92;
+      margin-top: 0.2rem;
+    }
+    .section-title {
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: var(--primary);
+      margin: 1.5rem 0 0.85rem;
+      padding-bottom: 0.4rem;
+      border-bottom: 2px solid var(--primary-light);
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+    }
+    .food-radio-group {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.75rem;
+    }
+    .food-option {
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+      padding: 0.72rem 0.9rem;
+      border: 2px solid var(--border);
+      border-radius: 10px;
+      cursor: pointer;
+      background: var(--surface-alt);
+      font-weight: 600;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .food-option:has(input:checked) {
+      border-color: var(--primary);
+      background: var(--primary-light);
+      color: #065f46;
+    }
+    .sports-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.85rem;
+    }
+    @media (max-width: 600px) {
+      .sports-grid,
+      .food-radio-group {
+        grid-template-columns: 1fr;
+      }
+    }
+    .sport-card {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      padding: 0.9rem 1rem;
+      border: 2px solid var(--border);
+      border-radius: 12px;
+      cursor: pointer;
+      background: var(--surface);
+      transition: border-color 0.15s, background 0.15s, transform 0.1s;
+    }
+    .sport-card:hover {
+      border-color: #94a3b8;
+    }
+    .sport-card:has(input:checked) {
+      border-color: #059669;
+      background: #ecfdf5;
+      box-shadow: 0 2px 10px rgba(5, 150, 105, 0.12);
+    }
+    .sport-card input[type="checkbox"] {
+      width: 18px;
+      height: 18px;
+      accent-color: #059669;
+      flex-shrink: 0;
+    }
+    .sport-icon {
+      font-size: 1.5rem;
+      line-height: 1;
+    }
+    .sport-name {
+      font-weight: 700;
+      font-size: 0.95rem;
+      color: var(--text);
+    }
+    .sport-sub {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+    .btn-submit-lg {
+      width: 100%;
+      padding: 0.95rem 1.5rem;
+      font-size: 1.05rem;
+      background: linear-gradient(135deg, #059669 0%, #0f766e 100%);
+      color: #fff;
+      border-radius: 10px;
+      box-shadow: 0 4px 14px rgba(5, 150, 105, 0.25);
+    }
+    .btn-submit-lg:hover {
+      filter: brightness(1.05);
+    }
+    .success-screen {
+      display: none;
+      text-align: center;
+      padding: 1.5rem 0.5rem;
+    }
+    .success-screen.show {
+      display: block;
+    }
+    .success-check {
+      width: 72px;
+      height: 72px;
+      border-radius: 50%;
+      background: var(--primary-light);
+      color: #047857;
+      display: grid;
+      place-items: center;
+      font-size: 2.2rem;
+      margin: 0 auto 1rem;
+    }
+    .reg-id-box {
+      display: inline-block;
+      margin: 0.75rem 0 1.25rem;
+      padding: 0.55rem 1.2rem;
+      border-radius: 10px;
+      background: #fef3c7;
+      color: #92400e;
+      font-weight: 800;
+      font-size: 1.05rem;
+      letter-spacing: 0.04em;
+    }
+    .summary-box {
+      text-align: left;
+      max-width: 520px;
+      margin: 0 auto 1.5rem;
+      padding: 1rem 1.25rem;
+      border-radius: 10px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      font-size: 0.92rem;
+    }
+    .summary-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 0.75rem;
+      padding: 0.35rem 0;
+      border-bottom: 1px dashed var(--border);
+    }
+    .summary-row:last-child {
+      border-bottom: none;
+    }
+  </style>
+</head>
+<body>
+  <header class="sports-hero">
+    <div class="sports-hero-inner">
+      <div class="sports-hero-title">
+        <div class="sports-emblem">🏆</div>
+        <div>
+          <h1>G U Annual Sports Meet cum Picnic</h1>
+          <p>Official Player Registration Form &mdash; Select One or Multiple Sports Categories</p>
+        </div>
+      </div>
+      <nav class="nav-links">
+        <a href="/sports-meet" class="nav-link active">Registration Form</a>
+        <a href="/login" class="nav-link">Admin Login</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="card">
+      <div id="alertBox" class="alert"></div>
+
+      <!-- Registration Form View -->
+      <div id="formView">
+        <div class="card-header" style="margin-bottom: 0.5rem;">
+          <h2>Participant Registration</h2>
+          <p>Fill in your details below and choose one or more sports categories to participate in.</p>
+        </div>
+
+        <form id="sportsForm" novalidate>
+          <div class="section-title">1. Participant Details</div>
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="name">Name <span class="req">*</span></label>
+              <input type="text" id="name" name="name" placeholder="Enter your full name" required />
+            </div>
+
+            <div class="form-group">
+              <label for="designation">Designation <span class="req">*</span></label>
+              <input type="text" id="designation" name="designation" placeholder="e.g. Executive / Manager / Officer" required />
+            </div>
+
+            <div class="form-group">
+              <label for="department">Department (Dept.) <span class="req">*</span></label>
+              <input type="text" id="department" name="department" placeholder="e.g. Operations / HR / Accounts / IT" required />
+            </div>
+
+            <div class="form-group">
+              <label for="jerseySize">Jersey Size <span class="req">*</span></label>
+              <select id="jerseySize" name="jerseySize" required>
+                <option value="">-- Select Jersey Size --</option>
+                <option value="XS">XS</option>
+                <option value="S">S</option>
+                <option value="M">M</option>
+                <option value="L">L</option>
+                <option value="XL">XL</option>
+                <option value="XXL">XXL</option>
+                <option value="XXXL">XXXL</option>
+              </select>
+            </div>
+
+            <div class="form-group full-width">
+              <label>Food Preference <span class="req">*</span></label>
+              <div class="food-radio-group">
+                <label class="food-option">
+                  <input type="radio" name="foodPreference" value="Vegetarian" required />
+                  <span>🥗 Vegetarian</span>
+                </label>
+                <label class="food-option">
+                  <input type="radio" name="foodPreference" value="Non-Vegetarian" required />
+                  <span>🍗 Non-Vegetarian</span>
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <div class="section-title">2. Select Your Sports Categories <span class="req">*</span></div>
+          <p class="hint" style="margin-bottom: 0.75rem;">You can select one, multiple, or all four sports categories.</p>
+
+          <div class="sports-grid" id="sportsCategories">
+            <label class="sport-card">
+              <input type="checkbox" name="sportsCategories" value="Skipping Rope" />
+              <span class="sport-icon">🪢</span>
+              <div>
+                <div class="sport-name">Skipping Rope</div>
+                <div class="sport-sub">Endurance &amp; speed challenge</div>
+              </div>
+            </label>
+
+            <label class="sport-card">
+              <input type="checkbox" name="sportsCategories" value="Badminton" />
+              <span class="sport-icon">🏸</span>
+              <div>
+                <div class="sport-name">Badminton</div>
+                <div class="sport-sub">Court rally &amp; agility</div>
+              </div>
+            </label>
+
+            <label class="sport-card">
+              <input type="checkbox" name="sportsCategories" value="Lemon &amp; Spoon Race" />
+              <span class="sport-icon">🍋</span>
+              <div>
+                <div class="sport-name">Lemon &amp; Spoon Race</div>
+                <div class="sport-sub">Balance &amp; steady sprint</div>
+              </div>
+            </label>
+
+            <label class="sport-card">
+              <input type="checkbox" name="sportsCategories" value="Musical Chair" />
+              <span class="sport-icon">🪑</span>
+              <div>
+                <div class="sport-name">Musical Chair</div>
+                <div class="sport-sub">Rhythm &amp; quick reflexes</div>
+              </div>
+            </label>
+          </div>
+
+          <div style="margin-top: 1.75rem;">
+            <button type="submit" class="btn btn-submit-lg" id="submitBtn">Submit Registration</button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Success Confirmation View -->
+      <div id="successView" class="success-screen">
+        <div class="success-check">✓</div>
+        <h2 style="color: #065f46; font-size: 1.35rem;" id="successMessage">
+          Your registration for G U Annual Sports Meet cum Picnic has been submitted successfully!
+        </h2>
+        <div class="reg-id-box" id="regIdBox">ID: GSM-00000000</div>
+
+        <div class="summary-box" id="summaryBox"></div>
+
+        <button type="button" class="btn btn-primary" id="newRegBtn">Register Another Participant</button>
+      </div>
+    </div>
+
+    <footer class="page-footer">
+      Organised by <strong>G U Financial Services Private Limited</strong>
+    </footer>
+  </main>
+
+  <script>
+    const form = document.getElementById('sportsForm');
+    const alertBox = document.getElementById('alertBox');
+    const submitBtn = document.getElementById('submitBtn');
+    const formView = document.getElementById('formView');
+    const successView = document.getElementById('successView');
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function showError(msg) {
+      alertBox.className = 'alert show alert-error';
+      alertBox.textContent = msg;
+      alertBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
+    function clearAlert() {
+      alertBox.className = 'alert';
+      alertBox.textContent = '';
+    }
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      clearAlert();
+
+      const name = document.getElementById('name').value.trim();
+      const designation = document.getElementById('designation').value.trim();
+      const department = document.getElementById('department').value.trim();
+      const jerseySize = document.getElementById('jerseySize').value;
+      const foodEl = document.querySelector('input[name="foodPreference"]:checked');
+      const foodPreference = foodEl ? foodEl.value : '';
+      const sportsCategories = Array.from(document.querySelectorAll('input[name="sportsCategories"]:checked')).map(
+        (cb) => cb.value
+      );
+
+      if (!name || !designation || !department || !jerseySize || !foodPreference) {
+        return showError('Please complete all mandatory participant details.');
+      }
+      if (sportsCategories.length === 0) {
+        return showError('Please select at least one sports category before submitting.');
+      }
+
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Submitting Registration...';
+
+      try {
+        const res = await fetch('/api/sports-meet/register', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            name,
+            designation,
+            department,
+            jerseySize,
+            foodPreference,
+            sportsCategories
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          showError(data.error || 'Registration failed.');
+          return;
+        }
+
+        const reg = data.registration;
+        document.getElementById('successMessage').textContent = data.message;
+        document.getElementById('regIdBox').textContent = `Registration ID: ${reg.registrationId}`;
+        document.getElementById('summaryBox').innerHTML = `
+          <div class="summary-row"><span>Name</span><strong>${escapeHtml(reg.name)}</strong></div>
+          <div class="summary-row"><span>Designation</span><strong>${escapeHtml(reg.designation)}</strong></div>
+          <div class="summary-row"><span>Department (Dept.)</span><strong>${escapeHtml(reg.department)}</strong></div>
+          <div class="summary-row"><span>Jersey Size</span><strong>${escapeHtml(reg.jerseySize)}</strong></div>
+          <div class="summary-row"><span>Food Preference</span><strong>${escapeHtml(reg.foodPreference)}</strong></div>
+          <div class="summary-row"><span>Sports Categories</span><strong>${escapeHtml(reg.sportsCategories.join(', '))}</strong></div>
+        `;
+        formView.style.display = 'none';
+        successView.classList.add('show');
+        form.reset();
+      } catch {
+        showError('Network error while submitting registration.');
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Submit Registration';
+      }
+    });
+
+    document.getElementById('newRegBtn').addEventListener('click', () => {
+      successView.classList.remove('show');
+      formView.style.display = 'block';
+      clearAlert();
+    });
+  </script>
+</body>
+</html>

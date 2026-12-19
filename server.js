@@ -44,6 +44,12 @@ const DATA_FILE = path.join(DATA_DIR, 'players.json');
 const BACKUP_FILE = path.join(DATA_DIR, 'players.backup.json');
 const TEAMS_FILE = path.join(DATA_DIR, 'teams.json');
 const TEAMS_BACKUP_FILE = path.join(DATA_DIR, 'teams.backup.json');
+const SPORTS_MEET_FILE = path.join(DATA_DIR, 'sports-meet.json');
+const SPORTS_MEET_BACKUP_FILE = path.join(DATA_DIR, 'sports-meet.backup.json');
+
+const SPORTS_MEET_JERSEYS = ['XS', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL'];
+const SPORTS_MEET_FOODS = ['Vegetarian', 'Non-Vegetarian'];
+const SPORTS_MEET_CATEGORIES = ['Skipping Rope', 'Badminton', 'Lemon & Spoon Race', 'Musical Chair'];
 
 const VALID_ROLES = [
   'Batting',
@@ -87,6 +93,51 @@ function defaultTeamsState() {
 
 if (!fs.existsSync(TEAMS_FILE)) {
   fs.writeFileSync(TEAMS_FILE, JSON.stringify(defaultTeamsState(), null, 2), 'utf8');
+}
+if (!fs.existsSync(SPORTS_MEET_FILE)) {
+  fs.writeFileSync(SPORTS_MEET_FILE, '[]', 'utf8');
+}
+
+function readSportsMeet() {
+  try {
+    const raw = fs.readFileSync(SPORTS_MEET_FILE, 'utf8');
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeSportsMeet(list) {
+  const payload = JSON.stringify(list, null, 2);
+  if (fs.existsSync(SPORTS_MEET_FILE)) {
+    fs.copyFileSync(SPORTS_MEET_FILE, SPORTS_MEET_BACKUP_FILE);
+  }
+  const tmpFile = `${SPORTS_MEET_FILE}.tmp`;
+  fs.writeFileSync(tmpFile, payload, 'utf8');
+  fs.renameSync(tmpFile, SPORTS_MEET_FILE);
+}
+
+function filterSportsMeet(list, query) {
+  const search = (query.search || '').trim().toLowerCase();
+  const department = (query.department || '').trim().toLowerCase();
+  const foodPreference = (query.foodPreference || '').trim();
+  const jerseySize = (query.jerseySize || '').trim();
+  const category = (query.category || '').trim();
+
+  return list.filter((r) => {
+    if (department && r.department.trim().toLowerCase() !== department) return false;
+    if (foodPreference && r.foodPreference !== foodPreference) return false;
+    if (jerseySize && r.jerseySize !== jerseySize) return false;
+    if (category && !(Array.isArray(r.sportsCategories) && r.sportsCategories.includes(category))) return false;
+    if (search) {
+      const hay = [r.registrationId, r.name, r.designation, r.department, r.jerseySize, r.foodPreference, ...(r.sportsCategories || [])]
+        .join(' ')
+        .toLowerCase();
+      if (!hay.includes(search)) return false;
+    }
+    return true;
+  });
 }
 
 function readPlayers() {
@@ -816,6 +867,201 @@ app.get('/api/report/csv', requireAdminApi, (req, res) => {
   return res.send(csv);
 });
 
+// ==========================================
+// G U Annual Sports Meet cum Picnic Module
+// ==========================================
+
+app.post('/api/sports-meet/register', (req, res) => {
+  const body = req.body || {};
+  const name = String(body.name || '').trim();
+  const designation = String(body.designation || '').trim();
+  const department = String(body.department || '').trim();
+  const jerseySize = String(body.jerseySize || '').trim();
+  const foodPreference = String(body.foodPreference || '').trim();
+  const rawCats = Array.isArray(body.sportsCategories) ? body.sportsCategories : [];
+  const sportsCategories = [...new Set(rawCats.map((c) => String(c || '').trim()).filter((c) => SPORTS_MEET_CATEGORIES.includes(c)))];
+
+  if (!name || !designation || !department || !jerseySize || !foodPreference) {
+    return res.status(400).json({ error: 'All participant details are mandatory.' });
+  }
+  if (!SPORTS_MEET_JERSEYS.includes(jerseySize)) {
+    return res.status(400).json({ error: 'Please select a valid Jersey Size.' });
+  }
+  if (!SPORTS_MEET_FOODS.includes(foodPreference)) {
+    return res.status(400).json({ error: 'Please select a valid Food Preference.' });
+  }
+  if (sportsCategories.length === 0) {
+    return res.status(400).json({ error: 'Please select at least one sports category.' });
+  }
+
+  const list = readSportsMeet();
+  const normName = name.toLowerCase();
+  const normDept = department.toLowerCase();
+  const duplicate = list.some(
+    (r) => r.name.trim().toLowerCase() === normName && r.department.trim().toLowerCase() === normDept
+  );
+  if (duplicate) {
+    return res.status(409).json({
+      error: `Duplicate registration: "${name}" from "${department}" is already registered.`
+    });
+  }
+
+  const registrationId = `GSM-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
+  const entry = {
+    registrationId,
+    name,
+    designation,
+    department,
+    jerseySize,
+    foodPreference,
+    sportsCategories,
+    submittedAt: new Date().toISOString()
+  };
+
+  list.unshift(entry);
+  writeSportsMeet(list);
+
+  return res.status(201).json({
+    message: 'Your registration for G U Annual Sports Meet cum Picnic has been submitted successfully!',
+    registration: entry
+  });
+});
+
+app.get('/api/sports-meet/registrations', requireAdminApi, (req, res) => {
+  const list = readSportsMeet();
+  const filtered = filterSportsMeet(list, req.query);
+  return res.json({ registrations: filtered, total: list.length });
+});
+
+app.get('/api/sports-meet/stats', requireAdminApi, (req, res) => {
+  const list = readSportsMeet();
+  const byJerseySize = Object.fromEntries(SPORTS_MEET_JERSEYS.map((s) => [s, 0]));
+  const byCategory = Object.fromEntries(SPORTS_MEET_CATEGORIES.map((c) => [c, 0]));
+  const byDepartment = {};
+  let vegetarianCount = 0;
+  let nonVegetarianCount = 0;
+
+  for (const r of list) {
+    if (r.foodPreference === 'Vegetarian') vegetarianCount++;
+    else if (r.foodPreference === 'Non-Vegetarian') nonVegetarianCount++;
+    if (byJerseySize[r.jerseySize] !== undefined) byJerseySize[r.jerseySize]++;
+    const deptKey = (r.department || 'Unspecified').trim();
+    byDepartment[deptKey] = (byDepartment[deptKey] || 0) + 1;
+    for (const c of r.sportsCategories || []) {
+      if (byCategory[c] !== undefined) byCategory[c]++;
+    }
+  }
+
+  return res.json({
+    totalParticipants: list.length,
+    vegetarianCount,
+    nonVegetarianCount,
+    byJerseySize,
+    byDepartment,
+    byCategory,
+    departments: Object.keys(byDepartment).sort((a, b) => a.localeCompare(b))
+  });
+});
+
+app.put('/api/sports-meet/registrations/:id', requireAdminApi, (req, res) => {
+  const id = req.params.id;
+  const body = req.body || {};
+  const name = String(body.name || '').trim();
+  const designation = String(body.designation || '').trim();
+  const department = String(body.department || '').trim();
+  const jerseySize = String(body.jerseySize || '').trim();
+  const foodPreference = String(body.foodPreference || '').trim();
+  const rawCats = Array.isArray(body.sportsCategories) ? body.sportsCategories : [];
+  const sportsCategories = [...new Set(rawCats.map((c) => String(c || '').trim()).filter((c) => SPORTS_MEET_CATEGORIES.includes(c)))];
+
+  if (!name || !designation || !department || !jerseySize || !foodPreference) {
+    return res.status(400).json({ error: 'All participant details are mandatory.' });
+  }
+  if (!SPORTS_MEET_JERSEYS.includes(jerseySize)) {
+    return res.status(400).json({ error: 'Invalid Jersey Size.' });
+  }
+  if (!SPORTS_MEET_FOODS.includes(foodPreference)) {
+    return res.status(400).json({ error: 'Invalid Food Preference.' });
+  }
+  if (sportsCategories.length === 0) {
+    return res.status(400).json({ error: 'At least one sports category must be selected.' });
+  }
+
+  const list = readSportsMeet();
+  const idx = list.findIndex((r) => r.registrationId === id);
+  if (idx === -1) {
+    return res.status(404).json({ error: 'Registration not found.' });
+  }
+
+  const normName = name.toLowerCase();
+  const normDept = department.toLowerCase();
+  const duplicate = list.some(
+    (r, i) => i !== idx && r.name.trim().toLowerCase() === normName && r.department.trim().toLowerCase() === normDept
+  );
+  if (duplicate) {
+    return res.status(409).json({
+      error: `Another participant named "${name}" in "${department}" already exists.`
+    });
+  }
+
+  list[idx] = {
+    ...list[idx],
+    name,
+    designation,
+    department,
+    jerseySize,
+    foodPreference,
+    sportsCategories,
+    updatedAt: new Date().toISOString()
+  };
+  writeSportsMeet(list);
+  return res.json({ registration: list[idx] });
+});
+
+app.delete('/api/sports-meet/registrations/:id', requireAdminApi, (req, res) => {
+  const id = req.params.id;
+  const list = readSportsMeet();
+  const idx = list.findIndex((r) => r.registrationId === id);
+  if (idx === -1) {
+    return res.status(404).json({ error: 'Registration not found.' });
+  }
+  list.splice(idx, 1);
+  writeSportsMeet(list);
+  return res.json({ deleted: id });
+});
+
+app.get('/api/sports-meet/export/excel', requireAdminApi, (req, res) => {
+  const list = filterSportsMeet(readSportsMeet(), req.query);
+  const headers = [
+    'Registration ID',
+    'Name',
+    'Designation',
+    'Department (Dept.)',
+    'Jersey Size',
+    'Food Preference',
+    'Sports Categories',
+    'Submitted Date & Time'
+  ];
+  const rows = list.map((r) =>
+    [
+      r.registrationId,
+      r.name,
+      r.designation,
+      r.department,
+      r.jerseySize,
+      r.foodPreference,
+      (r.sportsCategories || []).join(', '),
+      r.submittedAt
+    ]
+      .map(escapeCsv)
+      .join(',')
+  );
+  const csv = '\uFEFF' + [headers.join(','), ...rows].join('\r\n');
+  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+  res.setHeader('Content-Disposition', 'attachment; filename="gu-sports-meet-registrations.csv"');
+  return res.send(csv);
+});
+
 // Static (Admin Only): Player Photos
 app.get('/uploads/:file', (req, res) => {
   const session = getSession(req);
@@ -853,6 +1099,18 @@ app.get(['/audit', '/audit.html'], (req, res) => {
     return res.redirect('/login');
   }
   return res.sendFile(path.join(PUBLIC_DIR, 'audit.html'));
+});
+
+app.get(['/sports-meet/admin', '/sports-meet-admin.html'], (req, res) => {
+  const session = getSession(req);
+  if (!session || session.role !== 'admin') {
+    return res.redirect('/login');
+  }
+  return res.sendFile(path.join(PUBLIC_DIR, 'sports-meet-admin.html'));
+});
+
+app.get(['/sports-meet', '/sports-meet.html'], (req, res) => {
+  return res.sendFile(path.join(PUBLIC_DIR, 'sports-meet.html'));
 });
 
 app.get(['/login', '/login.html'], (req, res) => {
